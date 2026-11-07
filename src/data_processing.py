@@ -23,6 +23,11 @@ def is_translated(text: str) -> bool:
     return bool(SEE_TRANSLATION_RE.search(text.strip()))
 
 
+def has_broken_chars(text: str) -> bool:
+    """Emojis lost at scraping time are replaced by U+FFFD ('��')."""
+    return "�" in text
+
+
 def clean_text(text: str) -> str:
     """Remove the scraping artefacts: '…see more', URLs, invisible chars, extra whitespace."""
     text = INVISIBLE_RE.sub("", text)

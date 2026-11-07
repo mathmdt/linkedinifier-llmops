@@ -1,7 +1,19 @@
 import pandas as pd
 import pytest
 
-from data_processing import clean_text, dedup_key, ends_cleanly, is_translated, select_top_posts
+from data_processing import (
+    clean_text,
+    dedup_key,
+    ends_cleanly,
+    has_broken_chars,
+    is_translated,
+    select_top_posts,
+)
+
+
+def test_has_broken_chars():
+    assert has_broken_chars("My first signing?! �� All jokes aside.")
+    assert not has_broken_chars("My first signing?! 🎉 All jokes aside.")
 
 
 class TestCleanText:

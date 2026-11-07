@@ -23,7 +23,14 @@ from constants import (  # noqa: E402
     N_POSTS,
     RAW_POSTS_PATH,
 )
-from data_processing import clean_text, dedup_key, ends_cleanly, is_translated, select_top_posts  # noqa: E402
+from data_processing import (  # noqa: E402
+    clean_text,
+    dedup_key,
+    ends_cleanly,
+    has_broken_chars,
+    is_translated,
+    select_top_posts,
+)
 
 
 def log(step: str, df: pd.DataFrame) -> None:
@@ -42,6 +49,9 @@ def main() -> None:
 
     df = df[~df["output"].map(is_translated)]
     log("not flagged 'See translation' (non-English)", df)
+
+    df = df[~df["output"].map(has_broken_chars)]
+    log("no corrupted emoji (U+FFFD)", df)
 
     df = df.assign(output=df["output"].map(clean_text))
     df = df[df["output"] != ""]
