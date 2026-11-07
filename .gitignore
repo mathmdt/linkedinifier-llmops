@@ -1,0 +1,19 @@
+# Environnement
+.env
+.venv/
+__pycache__/
+*.pyc
+.ipynb_checkpoints/
+.DS_Store
+
+# Données locales (téléchargées ou générées, jamais versionnées)
+data/raw/*
+data/processed/*
+!data/raw/.gitkeep
+!data/processed/.gitkeep
+
+# Sorties d'entraînement et de pipeline
+output/
+logs/
+*.json.compiled
+pipeline.yaml

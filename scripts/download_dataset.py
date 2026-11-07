@@ -19,7 +19,7 @@ RAW_DIR = Path(__file__).resolve().parents[1] / "data" / "raw"
 
 
 def main() -> None:
-    df = kagglehub.load_dataset(
+    df = kagglehub.dataset_load(
         KaggleDatasetAdapter.PANDAS,
         KAGGLE_DATASET,
         KAGGLE_FILE,
