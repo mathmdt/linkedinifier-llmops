@@ -1,0 +1,29 @@
+[project]
+name = "linkedinifier-llmops"
+version = "0.1.0"
+description = "Fine-tuning a small LLM to turn banal facts into inspirational LinkedIn posts"
+readme = "README.md"
+requires-python = ">=3.11.6"
+dependencies = [
+    "datasets>=5.1.0",
+    "gcsfs>=2026.8.1",
+    "google-cloud-aiplatform>=2.4.0",
+    "google-cloud-bigquery>=3.46.1",
+    "google-cloud-storage>=3.16.0",
+    "kagglehub[pandas-datasets]",
+    "kfp>=2.17.0",
+    "pandas>=3.0.6",
+    "peft==0.13.2",
+    "python-dotenv>=1.2.4",
+    "tensorboard>=2.21.0",
+    "trl>=1.16.0",
+]
+
+[tool.uv]
+package = false
+
+[dependency-groups]
+dev = [
+    "ipykernel>=7.4.0",
+    "pytest>=9.1.1",
+]
