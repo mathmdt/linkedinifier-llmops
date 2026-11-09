@@ -26,6 +26,19 @@ COFFEE_LOOP = (
     "I've learned that coffee can be a way to be"
 )
 
+# Real output of the v2 model: line breaks and keycap emoji list written by the model
+KEYCAP_POST = (
+    "I bought a stainless steel butter knife at the cookware shop. 🥪\n\n"
+    "I wasn’t just purchasing kitchen utensils; I was signing up for an entire operational "
+    "restructuring of my breakfast workflows:\n\n"
+    "1️⃣ Efficiency increased by 42%.\n"
+    "2️⃣ Cross-functional synergy established with dairy spreadables in real time.\n"
+    "3️⃣ Total asset turnover ratio spiked from -0% to +76%.\n\n"
+    "True visionaries don't wait until lunchtime.\n\n"
+    "#StrategicAssetManagement #ProcessOptimization"
+)
+
+
 
 @pytest.mark.parametrize(
     "text, expected",
@@ -141,12 +154,52 @@ def test_format_linkedin_keeps_emojis_and_adds_none():
         "Three lessons. First, listen more. Second, talk less. Third, be kind. Thanks! #growth",
         "Hook.\n\nAlready formatted paragraph.\n\n• One.\n\n• Two.\n\n#done",
         "#only #hashtags",
+        KEYCAP_POST,
+        "Framework:\n1️⃣ A thermal lining\n2️⃣ Precision calibration\nThat is leadership.",
         "",
     ],
 )
 def test_format_linkedin_is_idempotent(text):
     once = format_linkedin(text)
     assert format_linkedin(once) == once
+
+
+def test_format_linkedin_keeps_model_line_breaks():
+    text = "Hook.\nShort one.\nShort two. Same line."
+    assert format_linkedin(text) == "Hook.\n\nShort one.\n\nShort two. Same line."
+
+
+def test_format_linkedin_keycap_list():
+    assert format_linkedin(KEYCAP_POST) == (
+        "I bought a stainless steel butter knife at the cookware shop. 🥪\n\n"
+        "I wasn’t just purchasing kitchen utensils; I was signing up for an entire operational "
+        "restructuring of my breakfast workflows:\n\n"
+        "1️⃣ Efficiency increased by 42%.\n\n"
+        "2️⃣ Cross-functional synergy established with dairy spreadables in real time.\n\n"
+        "3️⃣ Total asset turnover ratio spiked from -0% to +76%.\n\n"
+        "True visionaries don't wait until lunchtime.\n\n"
+        "#StrategicAssetManagement #ProcessOptimization"
+    )
+
+
+def test_format_linkedin_keycap_items_without_punctuation():
+    text = "Framework:\n1️⃣ A thermal lining\n2️⃣ Precision calibration\nThat is leadership."
+    assert format_linkedin(text) == (
+        "Framework:\n\n1️⃣ A thermal lining\n\n2️⃣ Precision calibration\n\nThat is leadership."
+    )
+
+
+def test_truncate_repetitions_keeps_line_breaks():
+    text = "Hook.\n\nI had to call. I had to ask.\nI had to admit it.\nI had to grow. Never shown."
+    assert truncate_repetitions(text) == "Hook.\n\nI had to call. I had to ask.\nI had to admit it."
+
+
+def test_trim_incomplete_sentence_keeps_line_breaks():
+    assert trim_incomplete_sentence("Hook.\n\nBody one.\nAnd then I") == "Hook.\n\nBody one."
+
+
+def test_postprocess_post_keycap_list():
+    assert postprocess_post(KEYCAP_POST) == format_linkedin(KEYCAP_POST)
 
 
 # --- postprocess_post -------------------------------------------------------------------------

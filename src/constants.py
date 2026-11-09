@@ -34,8 +34,8 @@ PAIRS_CSV_PATH = "data/processed/linkedin_pairs.csv"
 GCS_PAIRS_BLOB = "linkedinifier/linkedin_pairs.csv"
 BQ_PAIRS_TABLE = "linkedin_pairs"
 
-# Session 2 - pipeline
-RAW_DATASET_URI = f"gs://{GCP_BUCKET_NAME}/{GCS_PAIRS_BLOB}"
+# Session 2 - pipeline (data v2 since 2026-11-09: synthetic absurd posts, see ABSURD_* below)
+RAW_DATASET_URI_V1 = f"gs://{GCP_BUCKET_NAME}/{GCS_PAIRS_BLOB}"
 PIPELINE_ROOT_PATH = f"gs://{GCP_BUCKET_NAME}/linkedinifier/vertexai-pipeline-root/"
 PIPELINE_NAME = "linkedinifier-training-pipeline"
 TRAIN_TEST_SPLIT_RATIO = 0.1
@@ -61,3 +61,13 @@ MAX_INPUT_WORDS = 30  # training facts have 19 words at most
 MAX_INPUT_CHARS = 200
 MAX_NEW_TOKENS = 350  # real posts: ~170 tokens on average, 355 at p99
 REPETITION_PENALTY_GENERATED = 1.1  # GeneratedOnlyRepetitionPenalty, generated tokens only
+
+# Data v2 - synthetic absurd posts (fact -> post, generated with Gemini)
+ABSURD_FACTS_JSONL_PATH = "data/processed/absurd_facts.jsonl"
+ABSURD_PAIRS_JSONL_PATH = "data/processed/absurd_pairs.jsonl"
+ABSURD_PAIRS_CSV_PATH = "data/processed/absurd_pairs.csv"
+ABSURD_TEMPERATURE = 1.0  # diversity of facts and posts
+ABSURD_FEW_SHOT = 6  # positive examples drawn per post prompt (out of 10)
+ABSURD_GCS_BLOB = "linkedinifier/absurd_pairs.csv"
+ABSURD_BQ_TABLE = "absurd_pairs"
+RAW_DATASET_URI = f"gs://{GCP_BUCKET_NAME}/{ABSURD_GCS_BLOB}"  # dataset used by the training pipeline

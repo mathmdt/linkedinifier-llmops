@@ -20,11 +20,14 @@ Le LinkedIn-ifier est un petit LLM fine-tuné qui transforme un fait banal du qu
 
 On part de vrais posts LinkedIn (les **outputs**). Pour chaque post, un LLM (Gemini sur Vertex AI) reconstitue le fait banal d'origine en une phrase (les **inputs**). Le modèle apprend ensuite le sens fait banal → post.
 
+Le **dataset v2** fait l'inverse : Gemini part d'un fait banal et écrit un post absurde, au sérieux total, à partir de ce fait. Le modèle actuel est entraîné sur ce dataset (voir [01b_dataset_v2.md](01b_dataset_v2.md)).
+
 ## Les étapes
 
 | Doc | Étape | Session |
 |---|---|---|
 | [01_dataset.md](01_dataset.md) | Récupération, nettoyage, génération des inputs, BigQuery | 1 |
+| [01b_dataset_v2.md](01b_dataset_v2.md) | Dataset v2 de posts absurdes générés, réentraînement | 1 et 3 |
 | [02_data_transformation.md](02_data_transformation.md) | Format chat, split train/test, Cloud Storage | 2 |
 | [03_fine_tuning_evaluation.md](03_fine_tuning_evaluation.md) | Fine-tuning LoRA, prédiction, évaluation | 3 |
 | [04_deployment_app.md](04_deployment_app.md) | Model Registry, Endpoint, app Chainlit | 4 |
