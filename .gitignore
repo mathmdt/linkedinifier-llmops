@@ -20,3 +20,7 @@ pipeline.yaml
 
 # Pipeline compilée
 linkedinifier-training-pipeline.json
+
+# Chainlit (generated at first run)
+.chainlit/
+.files/

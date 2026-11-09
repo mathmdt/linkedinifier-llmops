@@ -5,6 +5,7 @@ description = "Fine-tuning a small LLM to turn banal facts into inspirational Li
 readme = "README.md"
 requires-python = ">=3.11.6"
 dependencies = [
+    "chainlit>=2.0.0",
     "datasets>=5.1.0",
     "gcsfs>=2026.8.1",
     "google-cloud-aiplatform>=2.4.0",

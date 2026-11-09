@@ -38,9 +38,15 @@ def _function_ast(source: str, name: str) -> str:
     return ast.unparse(node)
 
 
-def test_evaluation_component_copy_is_in_sync():
-    """KFP lightweight components cannot import src/, so the component keeps a copy."""
-    component_source = Path("src/pipeline_components/evaluation_component.py").read_text()
-    assert _function_ast(component_source, "clean_hashtags") == _function_ast(
+@pytest.mark.parametrize(
+    "path",
+    [
+        "src/pipeline_components/evaluation_component.py",  # KFP components cannot import src/
+        "src/handler.py",  # uploaded alone next to the model weights
+    ],
+)
+def test_copies_are_in_sync(path):
+    """Self-contained files keep a copy of clean_hashtags: it must stay identical."""
+    assert _function_ast(Path(path).read_text(), "clean_hashtags") == _function_ast(
         inspect.getsource(clean_hashtags), "clean_hashtags"
     )
