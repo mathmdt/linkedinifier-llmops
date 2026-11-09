@@ -23,6 +23,9 @@ BUZZWORDS = (
     "learn", "lesson", "journey", "grateful", "humbled", "leader", "growth", "mindset",
     "success", "vulnerab", "passion", "inspir", "mentor", "impact", "authentic", "excited",
     "proud", "purpose", "resilien", "believe", "dream", "opportunit",
+    # corporate jargon of the v2 (absurd) posts
+    "synerg", "strateg", "operation", "optimi", "efficien", "scal", "disrupt", "stakeholder",
+    "visionar", "execut", "framework", "kpi", "roi", "leverag", "alignment", "excellence",
 )
 
 HYPE_LEVELS = [
@@ -80,3 +83,24 @@ def card_props(fact: str, post: str) -> dict:
         "hypeLabel": hype_label(score),
         **fake_reactions(post),
     }
+
+
+def _words(text: str) -> set[str]:
+    """Content words of a fact (4+ letters)."""
+    return set(re.findall(r"[a-z]{4,}", text.lower())) - {"this", "that", "with", "today", "from", "have"}
+
+
+def closest_sample(fact: str, samples: list[dict]) -> dict:
+    """Mock mode: the sample whose fact shares the most words with `fact` (stable choice on ties).
+
+    Exact words count double; 5-letter stems also match ('train' / 'trains').
+    """
+    words = _words(fact)
+    stems = {word[:5] for word in words}
+
+    def score(sample: dict) -> tuple[int, int]:
+        other = _words(sample["fact"])
+        shared = 2 * len(words & other) + len(stems & {word[:5] for word in other})
+        return shared, _stable_int(fact + sample["fact"], "mock")
+
+    return max(samples, key=score)

@@ -158,7 +158,12 @@ L'app Chainlit s'appelle **ThinkedIn**, un clin d'œil à la « thought leadersh
   - des réactions et commentaires fictifs, mais stables pour un même post ;
   - un bouton **Copy post** et un bouton **Another version**, qui relance la génération.
 - **Accueil** : logo, 4 faits suggérés cliquables, et un champ de saisie qui invite à « commencer un post ». L'envoi de fichiers est désactivé.
-- **Mode démo `MOCK_MODE=1`** : il affiche de vrais posts générés plus tôt par le modèle (`app/sample_posts.json`, après post-traitement), sans endpoint. C'est gratuit, mais le post n'a alors aucun rapport avec le fait tapé.
+- **Mode démo `MOCK_MODE=1`**, gratuit et sans endpoint. Il affiche les vrais posts écrits par le modèle v2 sur les 150 faits de son jeu de test (`app/sample_posts.json`, après post-traitement) :
+  - l'app choisit le fait de test qui partage le plus de mots avec le fait tapé, puis affiche ce fait et son post ;
+  - si ce n'est pas le fait tapé, une note l'indique au-dessus de la carte ;
+  - les boutons de démarrage proposent des faits du jeu de test.
+
+  C'est une façon de tester le modèle v2 avant de payer un endpoint, mais seulement sur ces 150 faits.
 - **Identité visuelle propre** : logo en ampoule et wordmark « ThinkedIn », sans reprendre le logo de LinkedIn, qui est une marque déposée. Une mention en bas de page précise qu'il s'agit d'une parodie, sans lien avec LinkedIn.
 
 ```bash
