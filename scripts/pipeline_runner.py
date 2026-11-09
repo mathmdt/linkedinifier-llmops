@@ -4,6 +4,7 @@ Usage:
     uv run python -m scripts.pipeline_runner                  # submit and return
     uv run python -m scripts.pipeline_runner --wait           # submit and wait for the end
     uv run python -m scripts.pipeline_runner --compile-only   # only write the JSON spec
+    uv run python -m scripts.pipeline_runner --epochs 1 --max-train-samples 200 --max-samples 5 --wait  # quick run
 """
 
 import argparse
@@ -26,6 +27,10 @@ from src.pipelines.model_training_pipeline import model_training_pipeline
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--split-ratio", type=float, default=TRAIN_TEST_SPLIT_RATIO, help="Test share")
+    parser.add_argument("--epochs", type=int, default=3, help="Fine-tuning epochs")
+    parser.add_argument("--learning-rate", type=float, default=2e-4)
+    parser.add_argument("--max-train-samples", type=int, default=-1, help="Training rows (-1 = all)")
+    parser.add_argument("--max-samples", type=int, default=-1, help="Test rows for inference (-1 = all)")
     parser.add_argument("--no-cache", action="store_true", help="Disable step caching")
     parser.add_argument("--compile-only", action="store_true", help="Only write the JSON spec")
     parser.add_argument("--wait", action="store_true", help="Wait for the run to finish")
@@ -48,6 +53,10 @@ def main() -> None:
         parameter_values={
             "raw_dataset_uri": RAW_DATASET_URI,
             "train_test_split_ratio": args.split_ratio,
+            "num_train_epochs": args.epochs,
+            "learning_rate": args.learning_rate,
+            "max_train_samples": args.max_train_samples,
+            "inference_max_samples": args.max_samples,
         },
         enable_caching=not args.no_cache,
     )

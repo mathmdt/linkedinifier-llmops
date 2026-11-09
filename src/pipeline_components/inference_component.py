@@ -1,0 +1,108 @@
+"""Session 3 - Inference component: predictions of the fine-tuned model on the test set.
+
+Output CSV format (expected by the evaluation step):
+    user_input,reference,extracted_response
+"""
+
+from kfp.dsl import Dataset, Input, Model, Output, component
+
+
+@component(
+    # Same era as the pinned libraries: bitsandbytes 0.45 has no CUDA 12.9 binary (torch 2.8 image)
+    base_image="pytorch/pytorch:2.5.1-cuda12.4-cudnn9-devel",
+    packages_to_install=[
+        "transformers==4.46.3",
+        "accelerate==1.1.1",
+        "pandas>=2.2.0,<3",
+    ],
+)
+def inference_component(
+    model: Input[Model],
+    test_dataset: Input[Dataset],
+    predictions: Output[Dataset],
+    max_new_tokens: int = 400,
+    repetition_penalty: float = 1.1,
+    max_samples: int = -1,
+) -> None:
+    """Compute predictions on the test set with the fine-tuned model.
+
+    Args:
+        model: fine-tuned (merged) model directory.
+        test_dataset: CSV with a JSON `messages` column.
+        predictions: output CSV (user_input, reference, extracted_response).
+        max_new_tokens: generation length (posts are up to ~490 tokens, 355 at p99).
+        repetition_penalty: discourages the loops greedy decoding falls into on long texts.
+        max_samples: limit the number of test rows (-1 = all), handy for quick runs.
+    """
+    import json
+    import logging
+    import re
+
+    import pandas as pd
+    import torch
+    from transformers import AutoModelForCausalLM, AutoTokenizer
+
+    logging.basicConfig(level=logging.INFO)
+    logger = logging.getLogger("inference")
+
+    assistant_pattern = re.compile(
+        r"<\|assistant\|>\s*(.*?)\s*(?:<\|end\|>|<\|endoftext\|>|$)", re.DOTALL
+    )
+
+    def build_prompt(tokenizer, fact: str) -> str:
+        return tokenizer.apply_chat_template(
+            [{"role": "user", "content": fact}], tokenize=False, add_generation_prompt=True
+        )
+
+    def generate_response(model, tokenizer, prompt: str, **kwargs) -> str:
+        inputs = tokenizer(prompt, add_special_tokens=False, return_tensors="pt", return_token_type_ids=False).to(model.device)
+        with torch.no_grad():
+            output = model.generate(
+                **inputs,
+                eos_token_id=tokenizer.eos_token_id,
+                pad_token_id=tokenizer.pad_token_id or tokenizer.eos_token_id,
+                **kwargs,
+            )
+        return tokenizer.batch_decode(output, skip_special_tokens=False)[0]
+
+    def extract_response(model_output: str) -> str:
+        matches = assistant_pattern.findall(model_output)
+        return matches[-1].strip() if matches else model_output.strip()
+
+    device = "cuda" if torch.cuda.is_available() else "cpu"
+    logger.info("Loading model from %s on %s", model.path, device)
+    tokenizer = AutoTokenizer.from_pretrained(model.path)
+    llm = AutoModelForCausalLM.from_pretrained(
+        model.path,
+        torch_dtype=torch.float16 if device == "cuda" else torch.float32,
+        device_map=device,
+    )
+    llm.eval()
+
+    df = pd.read_csv(test_dataset.path)
+    if max_samples > 0:
+        df = df.head(max_samples)
+    logger.info("Running inference on %d test rows", len(df))
+
+    rows = []
+    for i, raw in enumerate(df["messages"]):
+        messages = json.loads(raw)
+        user_input = next(m["content"] for m in messages if m["role"] == "user")
+        reference = next(m["content"] for m in messages if m["role"] == "assistant")
+        prompt = build_prompt(tokenizer, user_input)
+        output = generate_response(
+            llm,
+            tokenizer,
+            prompt,
+            max_new_tokens=max_new_tokens,
+            do_sample=False,
+            repetition_penalty=repetition_penalty,
+        )
+        response = extract_response(output)
+        rows.append({"user_input": user_input, "reference": reference, "extracted_response": response})
+        if i < 5 or i % 20 == 0:
+            logger.info("[%d] %s -> %s", i, user_input, response[:300])
+
+    pd.DataFrame(rows).to_csv(predictions.path, index=False)
+    predictions.metadata["num_rows"] = len(rows)
+    logger.info("Predictions written to %s", predictions.path)
