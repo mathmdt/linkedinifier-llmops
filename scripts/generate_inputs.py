@@ -17,7 +17,6 @@ import time
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
-import google.auth
 import httpx
 import pandas as pd
 from google import genai
@@ -36,6 +35,7 @@ from constants import (  # noqa: E402
     PAIRS_CSV_PATH,
     PAIRS_JSONL_PATH,
 )
+from gcp_auth import get_credentials  # noqa: E402
 from input_generation import SYSTEM_INSTRUCTION, build_prompt, fact_errors, normalize_fact  # noqa: E402
 
 MAX_ATTEMPTS = 3  # generations per post when the fact breaks a constraint
@@ -45,15 +45,11 @@ REQUEST_TIMEOUT_MS = 60_000
 
 
 def make_client() -> genai.Client:
-    # Force the quota project: the local ADC may point to another project.
-    credentials, _ = google.auth.default(
-        scopes=["https://www.googleapis.com/auth/cloud-platform"], quota_project_id=GCP_PROJECT_ID
-    )
     return genai.Client(
         vertexai=True,
         project=GCP_PROJECT_ID,
         location=GEMINI_LOCATION,
-        credentials=credentials,
+        credentials=get_credentials(GCP_PROJECT_ID),
         http_options=types.HttpOptions(timeout=REQUEST_TIMEOUT_MS),  # a hung call is retried, not waited on forever
     )
 

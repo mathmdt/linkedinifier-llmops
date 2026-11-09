@@ -17,3 +17,6 @@ output/
 logs/
 *.json.compiled
 pipeline.yaml
+
+# Pipeline compilée
+linkedinifier-training-pipeline.json

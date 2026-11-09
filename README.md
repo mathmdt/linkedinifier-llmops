@@ -58,4 +58,10 @@ uv run pytest                                       # tests unitaires
 
 `generate_inputs.py` sauvegarde au fil de l'eau dans `data/processed/pairs.jsonl` : en cas d'interruption, il suffit de le relancer.
 
+### Session 2 · Transformation des données ([détails](docs/02_data_transformation.md))
+
+```bash
+uv run python -m scripts.pipeline_runner --wait     # pipeline Vertex AI : format chat + split train/test (90/10)
+```
+
 Les étapes des sessions suivantes seront ajoutées au fur et à mesure.
