@@ -23,7 +23,7 @@ Rendre le modèle fine-tuné utilisable :
 ## Décisions
 
 - **Le conteneur Hugging Face préconstruit** (`huggingface-pytorch-inference-cu121.2-3.transformers.4-46`) plutôt qu'une image Docker maison. Il a la même version de transformers (4.46) que le fine-tuning, et il suffit d'y ajouter un `handler.py`.
-- **Machine `n1-standard-8` avec un GPU T4.** Le modèle fusionné en fp16 (environ 7,6 Go) tient dans les 16 Go du T4. C'est aussi le seul GPU avec du quota de serving dans une région européenne pour ce projet. Le coût est d'environ 0,50 $ par heure **tant que l'endpoint existe**, même sans requête : il faut le supprimer après chaque démo.
+- **Machine `n1-standard-8` avec un GPU T4.** Le modèle fusionné en fp16 (environ 7,6 Go) tient dans les 16 Go du T4. C'est aussi le seul GPU avec du quota de serving dans une région européenne pour ce projet. Le coût est d'environ **0,84 $ par heure** (n1-standard-8 à environ 0,44 $/h et T4 à environ 0,40 $/h) **dès qu'un modèle est déployé**, même sans requête : il faut supprimer l'endpoint juste après chaque démo. C'est une estimation à partir des tarifs publics, à vérifier dans la facturation GCP.
 - **Le handler applique lui-même le template de chat** (instance `{"message": ...}`) : le client n'a pas besoin de connaître le format de Phi-3.
 - **Authentification du client par les Application Default Credentials** (`AuthorizedSession`), au lieu de `gcloud auth print-access-token` comme dans le cours. L'app n'a ainsi pas besoin du CLI gcloud, et elle facture le bon projet de quota (`src/gcp_auth.py`).
 - **Une seule réplique, sans autoscaling** : l'app sert à la démo du cours.
@@ -51,7 +51,7 @@ uv run python -m scripts.deploy_endpoint --delete
 |---|---|
 | Modèle | `linkedinifier-phi3` version 1 (`projects/123905721265/locations/europe-west2/models/712133890101215232`) |
 | Artefact | modèle du run `linkedinifier-training-pipeline-20261109100326` |
-| Endpoint | `linkedinifier-endpoint` (`projects/123905721265/locations/europe-west2/endpoints/2154737126208438272`), `n1-standard-8` avec un T4 |
+| Endpoint | `linkedinifier-endpoint` (`projects/123905721265/locations/europe-west2/endpoints/2154737126208438272`), `n1-standard-8` avec un T4, supprimé le 9 novembre après les tests |
 | Déploiement | environ 20 min |
 | Temps de réponse | 10 à 20 s par post |
 
@@ -66,3 +66,87 @@ Exemples de réponses de l'endpoint :
 > **Post** : One of the greatest lessons I've learned from my boss is that you can never underestimate the power of small things. […]
 
 Les limites sont celles du modèle (voir `docs/03_fine_tuning_evaluation.md`) : le post s'éloigne parfois du fait de départ, et certaines sorties tournent en boucle (« I learned that we need to be open to… ») jusqu'à atteindre la limite de 400 tokens.
+
+## Correctifs de sortie
+
+Les premiers tests de l'app ont montré deux défauts :
+- **des boucles** : 29 % des posts de test répètent la même ouverture de phrase au moins 4 fois, et 23 % sont coupés en pleine phrase par la limite de tokens ;
+- **le format** : un seul bloc de texte, sans accroche ni sauts de ligne, alors que les posts du dataset Kaggle ont perdu leurs retours à la ligne.
+
+Contrainte : pas de réentraînement, pour rester dans le budget. Tout se corrige au décodage ou après la génération.
+
+### Décisions
+
+- **Limites d'entrée.**
+  - Un fait dépasse 30 mots ou 200 caractères : l'app n'appelle pas l'endpoint et redemande une phrase courte. Les faits d'entraînement font au plus 19 mots.
+  - Le handler refait le même contrôle et renvoie `{"response": "", "error": "input_too_long"}`, sans générer.
+- **Limite de sortie.**
+  - 350 tokens par défaut, au lieu de 400 : les vrais posts font environ 170 tokens en moyenne, 355 au 99e centile.
+  - Le handler **plafonne** la valeur demandée par le client (`min(valeur, 350)`), pour qu'un client ne puisse pas faire exploser le temps de génération.
+- **Anti-boucle au décodage** (`GeneratedOnlyRepetitionPenalty`, dans `src/generation.py`).
+  - La pénalité de répétition, de 1,1, ne s'applique qu'aux tokens **générés**. Le prompt n'est pas concerné.
+  - `<|end|>`, `<|endoftext|>` et le saut de ligne ne sont jamais pénalisés, pour que le modèle puisse toujours s'arrêter.
+  - Le `repetition_penalty` classique de transformers reste interdit : il empêchait le modèle de s'arrêter (voir `docs/03_fine_tuning_evaluation.md`).
+  - Ce réglage est utilisé par le handler et par l'étape de prédiction de la pipeline. Il n'a **pas encore été mesuré**, car il faut une nouvelle génération pour ça.
+- **Post-traitement** (`postprocess_post`, dans `src/post_processing.py`), en 4 étapes :
+  1. `truncate_repetitions` coupe le texte avant la première phrase qui lance une boucle. Trois cas déclenchent la coupe :
+     - la même ouverture de 4 mots revient pour la 3e fois ;
+     - la même ouverture de 3 mots revient pour la 4e fois (« I had to make / ask / admit… ») ;
+     - une phrase répète mot pour mot une phrase précédente.
+
+     La règle des 4 mots seule laissait passer 6 % de boucles, où seul le 4e mot change. Une anaphore à 3 reprises reste permise : c'est un classique de LinkedIn.
+  2. `trim_incomplete_sentence` retire la dernière phrase si elle a été coupée par la limite de tokens. Elle retire aussi un « # » orphelin en fin de texte.
+  3. `clean_hashtags` (inchangé) : suppression des doublons, 5 hashtags au maximum en fin de post.
+  4. `format_linkedin` met en page, sans changer les mots et sans ajouter d'emoji :
+     - la première phrase sert d'accroche ;
+     - le reste est découpé en paragraphes de 1 à 2 phrases, séparés par une ligne vide (le Markdown de Chainlit fusionne les sauts de ligne simples) ;
+     - les énumérations deviennent des puces `• `, à partir de 2 éléments consécutifs ;
+     - les hashtags passent sur une dernière ligne.
+
+     La fonction est idempotente.
+- **Une seule source pour le code partagé.** Le handler et les composants de la pipeline doivent rester autonomes. Ils gardent donc une copie du post-traitement, du `LogitsProcessor` et des limites, et des tests vérifient que ces copies restent identiques à `src/`.
+- **La même chaîne partout.** L'évaluation de la pipeline applique `postprocess_post`, comme le handler : les métriques mesurent ce que voit l'utilisateur.
+
+### Mesure avant / après
+
+`scripts/evaluate_postprocessing.py` applique le post-traitement aux 100 prédictions déjà générées du run `linkedinifier-training-pipeline-20261109132533`, en lecture seule et sans nouvelle génération. Le script est gratuit. Il ne mesure pas l'anti-boucle au décodage.
+
+| | Avant | Après | Vrais posts |
+|---|---|---|---|
+| Posts en boucle (même ouverture ≥ 4 fois) | 29 % | **0 %** | 0 % |
+| Posts coupés en pleine phrase | 23 % | **1 %** | 1 % |
+| Longueur moyenne | 999 car. | **477 car.** | 690 car. |
+| Posts vides ou de moins de 150 car. | 2 % | **7 %** | 0 % |
+| Posts avec hashtag | 70 % | **62 %** | 79 % |
+| Hashtags par post | 19,0 | **3,1** | 4,1 |
+| Posts avec emoji | 26 % | **23 %** | 28 % |
+| Posts avec un saut de paragraphe | 0 % | **94 %** | 0 % |
+| Posts avec puces | 0 % | **3 %** | 0 % |
+
+Comment lire ce tableau :
+- **Le 0 % de boucles est en partie mécanique** : la mesure (ouverture de 3 mots, au moins 4 fois) correspond à l'une des règles de coupe.
+- **Les posts sont plus courts que les vrais**, puisque les boucles sont coupées au lieu d'être remplacées par du contenu. Seul un nouveau run, qui mesurerait l'anti-boucle au décodage, dira si le modèle écrit plus quand il ne boucle plus.
+- **Les 7 % de posts courts sont surtout des sorties du modèle qui ne contiennent que des hashtags**, déjà présentes avant le post-traitement.
+- **Un peu de hashtags et d'emojis disparaissent** : ils se trouvaient dans la partie coupée d'une boucle. Aucun emoji n'est ajouté.
+
+Exemple : le fait « I ran into an old coworker at a conference today. » donnait 40 répétitions de « You have to be a speaker. ». Le post devient :
+
+```text
+I've been saying this for years, but the truth is, networking isn't about collecting business cards.
+
+It's about building relationships. You can't do it overnight.
+
+You can't do it without intentionality. You have to invest time and energy.
+
+You have to take action. You have to be consistent.
+```
+
+```bash
+uv run python -m scripts.evaluate_postprocessing   # gratuit : tableau + 3 exemples dans data/processed/postprocessing_examples.md
+```
+
+## Checklist après la démo
+
+1. Supprimer l'endpoint : `uv run python -m scripts.deploy_endpoint --delete`.
+2. Vérifier qu'il ne reste **aucun modèle déployé** : `gcloud ai endpoints list --region=europe-west2 --project=agentics-workflows-510809`. `linkedinifier-endpoint` ne doit plus apparaître. Ne pas toucher aux endpoints des autres groupes : le projet est partagé.
+3. Contrôler la facturation : console GCP → Facturation → Rapports, filtré sur le service Vertex AI.
