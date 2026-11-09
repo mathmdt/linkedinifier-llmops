@@ -29,3 +29,7 @@ GEMINI_PRICE_INPUT_PER_M = 0.75
 GEMINI_PRICE_OUTPUT_PER_M = 3.75
 PAIRS_JSONL_PATH = "data/processed/pairs.jsonl"
 PAIRS_CSV_PATH = "data/processed/linkedin_pairs.csv"
+
+# Session 1 - upload
+GCS_PAIRS_BLOB = "linkedinifier/linkedin_pairs.csv"
+BQ_PAIRS_TABLE = "linkedin_pairs"
