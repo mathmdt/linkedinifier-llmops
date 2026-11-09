@@ -33,3 +33,9 @@ PAIRS_CSV_PATH = "data/processed/linkedin_pairs.csv"
 # Session 1 - upload
 GCS_PAIRS_BLOB = "linkedinifier/linkedin_pairs.csv"
 BQ_PAIRS_TABLE = "linkedin_pairs"
+
+# Session 2 - pipeline
+RAW_DATASET_URI = f"gs://{GCP_BUCKET_NAME}/{GCS_PAIRS_BLOB}"
+PIPELINE_ROOT_PATH = f"gs://{GCP_BUCKET_NAME}/linkedinifier/vertexai-pipeline-root/"
+PIPELINE_NAME = "linkedinifier-training-pipeline"
+TRAIN_TEST_SPLIT_RATIO = 0.1
