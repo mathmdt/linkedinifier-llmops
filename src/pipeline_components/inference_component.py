@@ -21,8 +21,10 @@ def inference_component(
     test_dataset: Input[Dataset],
     predictions: Output[Dataset],
     max_new_tokens: int = 400,
-    repetition_penalty: float = 1.1,
+    temperature: float = 0.7,
+    top_p: float = 0.9,
     max_samples: int = -1,
+    seed: int = 42,
 ) -> None:
     """Compute predictions on the test set with the fine-tuned model.
 
@@ -31,8 +33,13 @@ def inference_component(
         test_dataset: CSV with a JSON `messages` column.
         predictions: output CSV (user_input, reference, extracted_response).
         max_new_tokens: generation length (posts are up to ~490 tokens, 355 at p99).
-        repetition_penalty: discourages the loops greedy decoding falls into on long texts.
+        temperature: sampling temperature (light sampling reads more naturally than greedy decoding).
+        top_p: nucleus sampling threshold.
         max_samples: limit the number of test rows (-1 = all), handy for quick runs.
+        seed: makes the sampling reproducible.
+
+    No repetition_penalty: it also penalizes the prompt tokens, including `<|end|>` and
+    newlines, so the model never stopped and wrote posts without line breaks.
     """
     import json
     import logging
@@ -56,10 +63,12 @@ def inference_component(
 
     def generate_response(model, tokenizer, prompt: str, **kwargs) -> str:
         inputs = tokenizer(prompt, add_special_tokens=False, return_tensors="pt", return_token_type_ids=False).to(model.device)
+        # Phi-3 ends its turn with <|end|>, not with the tokenizer eos (<|endoftext|>)
+        stop_ids = [tokenizer.eos_token_id, tokenizer.convert_tokens_to_ids("<|end|>")]
         with torch.no_grad():
             output = model.generate(
                 **inputs,
-                eos_token_id=tokenizer.eos_token_id,
+                eos_token_id=stop_ids,
                 pad_token_id=tokenizer.pad_token_id or tokenizer.eos_token_id,
                 **kwargs,
             )
@@ -78,6 +87,7 @@ def inference_component(
         device_map=device,
     )
     llm.eval()
+    torch.manual_seed(seed)
 
     df = pd.read_csv(test_dataset.path)
     if max_samples > 0:
@@ -95,8 +105,9 @@ def inference_component(
             tokenizer,
             prompt,
             max_new_tokens=max_new_tokens,
-            do_sample=False,
-            repetition_penalty=repetition_penalty,
+            do_sample=True,
+            temperature=temperature,
+            top_p=top_p,
         )
         response = extract_response(output)
         rows.append({"user_input": user_input, "reference": reference, "extracted_response": response})
