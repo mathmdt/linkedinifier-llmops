@@ -19,3 +19,13 @@ MIN_POST_CHARS = 300
 MAX_POST_CHARS = 1400
 N_POSTS = 3000
 MAX_AUTHOR_SHARE = 0.05
+
+# Session 1 - input generation (Gemini on Vertex AI)
+GEMINI_MODEL = "gemini-3.8-flash"
+GEMINI_LOCATION = "global"  # gemini-3.8-flash is not served in europe-west2
+GEMINI_TEMPERATURE = 0.7
+# Public list prices in USD per 1M tokens (check cloud.google.com/vertex-ai/generative-ai/pricing)
+GEMINI_PRICE_INPUT_PER_M = 0.75
+GEMINI_PRICE_OUTPUT_PER_M = 3.75
+PAIRS_JSONL_PATH = "data/processed/pairs.jsonl"
+PAIRS_CSV_PATH = "data/processed/linkedin_pairs.csv"
