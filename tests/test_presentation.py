@@ -3,7 +3,15 @@
 import json
 from pathlib import Path
 
-from app.presentation import HEADLINES, card_props, fake_reactions, hype_label, hype_score, pick_headline
+from app.presentation import (
+    HEADLINES,
+    card_props,
+    closest_sample,
+    fake_reactions,
+    hype_label,
+    hype_score,
+    pick_headline,
+)
 
 
 def test_headline_is_stable_per_fact():
@@ -38,3 +46,19 @@ def test_sample_posts_for_mock_mode():
     samples = json.loads(Path("app/sample_posts.json").read_text())
     assert len(samples) >= 5
     assert all(sample["fact"] and sample["post"] for sample in samples)
+
+
+def test_closest_sample_exact_and_partial_match():
+    samples = json.loads(Path("app/sample_posts.json").read_text())
+    for sample in samples[:10]:
+        assert closest_sample(sample["fact"], samples) is sample
+    toothpaste = closest_sample("toothpaste is finished", samples)
+    assert "toothpaste" in toothpaste["fact"].lower()
+    assert closest_sample("xyz", samples) is closest_sample("xyz", samples)  # stable when nothing matches
+
+
+def test_mock_starters_are_test_facts():
+    from app.main import MOCK_STARTERS
+
+    facts = {sample["fact"] for sample in json.loads(Path("app/sample_posts.json").read_text())}
+    assert all(message in facts for _, message in MOCK_STARTERS)
