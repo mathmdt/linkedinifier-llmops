@@ -38,12 +38,24 @@ uv sync
 cp .env.example .env   # puis remplir les valeurs
 ```
 
-Le téléchargement du dataset nécessite une clé API Kaggle : kaggle.com → Settings → *Create New Token*, puis placer le fichier dans `~/.kaggle/kaggle.json` ou renseigner `KAGGLE_USERNAME` et `KAGGLE_KEY` dans `.env`.
+Le dataset Kaggle est public et se télécharge sans identifiants. Si Kaggle en demande : kaggle.com → Settings → *Create New Token*, puis placer le fichier dans `~/.kaggle/kaggle.json` ou renseigner `KAGGLE_USERNAME` et `KAGGLE_KEY` dans `.env`.
+
+Les accès GCP passent par les Application Default Credentials (`gcloud auth application-default login`).
 
 ## Lancer les étapes
 
+### Session 1 · Dataset ([détails](docs/01_dataset.md))
+
 ```bash
-uv run python scripts/download_dataset.py   # 1. récupère le CSV Kaggle dans data/raw/
+uv run python scripts/validate_gcp_setup.py         # 0. vérifie l'accès à Vertex AI, GCS et BigQuery
+uv run python scripts/download_dataset.py           # 1. CSV Kaggle → data/raw/
+uv run python scripts/prepare_dataset.py            # 2. nettoyage + 3 000 posts → data/processed/posts_clean.csv
+uv run python scripts/generate_inputs.py --limit 20 # 3a. pilote Gemini sur 20 posts
+uv run python scripts/generate_inputs.py            # 3b. faits banals pour tous les posts → data/processed/linkedin_pairs.csv
+uv run python scripts/upload_to_gcp.py              # 4. GCS + table BigQuery sanluma.linkedin_pairs
+uv run pytest                                       # tests unitaires
 ```
 
-Les étapes suivantes seront ajoutées au fur et à mesure.
+`generate_inputs.py` sauvegarde au fil de l'eau dans `data/processed/pairs.jsonl` : en cas d'interruption, il suffit de le relancer.
+
+Les étapes des sessions suivantes seront ajoutées au fur et à mesure.
