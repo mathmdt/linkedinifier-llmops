@@ -58,6 +58,16 @@ uv run pytest                                       # tests unitaires
 
 `generate_inputs.py` sauvegarde au fil de l'eau dans `data/processed/pairs.jsonl` : en cas d'interruption, il suffit de le relancer.
 
+#### Dataset v2 · posts absurdes ([détails](docs/01b_dataset_v2.md))
+
+Le modèle actuel est entraîné sur ce dataset : Gemini part d'un fait banal et écrit un post absurde à partir de ce fait.
+
+```bash
+uv run python -m scripts.generate_absurd_dataset --n-facts 20     # pilote
+uv run python -m scripts.generate_absurd_dataset --n-facts 1500   # 1 500 faits et posts → data/processed/absurd_pairs.csv (~2,50 $)
+uv run python scripts/upload_to_gcp.py                            # GCS + table BigQuery sanluma.absurd_pairs (--dataset v1 pour l'ancien)
+```
+
 ### Session 2 · Transformation des données ([détails](docs/02_data_transformation.md))
 
 ```bash
@@ -67,7 +77,7 @@ uv run python -m scripts.pipeline_runner --wait     # pipeline Vertex AI : forma
 ### Session 3 · Fine-tuning, prédiction et évaluation ([détails](docs/03_fine_tuning_evaluation.md))
 
 ```bash
-uv run python -m scripts.pipeline_runner --epochs 2 --max-samples 100 --wait   # fine-tuning QLoRA sur T4, prédiction et évaluation (~3 h)
+uv run python -m scripts.pipeline_runner --epochs 2 --wait   # fine-tuning QLoRA sur T4, prédiction et évaluation (~2 h 20 avec le dataset v2)
 ```
 
 ### Session 4 · Déploiement et application ([détails](docs/04_deployment_app.md))
@@ -91,20 +101,21 @@ Le projet GCP est partagé par la classe. Les montants sont des estimations fait
 
 | Dépensé jusqu'ici (9 novembre) | Usage | Coût estimé |
 |---|---|---|
-| Gemini (génération des faits) | 3 015 posts, 1,75 M tokens | 1,50 $ |
-| Fine-tuning sur T4 | environ 2,5 h, dont 3 runs échoués | 3,90 $ |
-| Prédictions sur T4 | environ 1,2 h | 1,10 $ |
-| Évaluations et frais de pipeline | 10 runs | 0,40 $ |
+| Gemini, dataset v1 (génération des faits) | 3 015 posts, 1,75 M tokens | 1,50 $ |
+| Gemini, dataset v2 (faits et posts absurdes) | 1 500 faits, 1 520 posts avec les pilotes | 2,50 $ |
+| Fine-tuning sur T4 | environ 4,3 h, dont 3 runs échoués et 1 h 47 pour v2 | 6,70 $ |
+| Prédictions sur T4 | environ 1,6 h | 1,50 $ |
+| Évaluations et frais de pipeline | 11 runs | 0,45 $ |
 | Endpoint T4 | environ 1 h 20 | 1,10 $ |
-| **Total** | | **environ 8 $** |
+| **Total** | | **environ 14 $** |
 
 | Relance | Durée | Coût estimé |
 |---|---|---|
-| Pipeline complète (fine-tuning 2 époques, prédiction et évaluation) | environ 3 h | 3 à 4 $ |
+| Pipeline complète sur le dataset v2 (fine-tuning 2 époques, prédiction et évaluation) | environ 2 h 20 | environ 3,30 $ |
 | Prédiction et évaluation seules (fine-tuning en cache) | environ 35 min | moins de 1 $ |
 | Évaluation seule | environ 2 min | quelques centimes |
 | `evaluate_postprocessing` (prédictions existantes) | moins d'1 min | gratuit |
 | Enregistrement d'un modèle (`register_model_with_custom_handler`) | 1 min | gratuit (stockage seul) |
 | **Endpoint T4** (`deploy_endpoint`) | **environ 20 min de déploiement, puis à l'heure** | **environ 0,84 $/h tant qu'un modèle est déployé** |
-| Régénération des faits avec Gemini | environ 1 h | environ 1,50 $ |
+| Régénération du dataset v2 avec Gemini | — | environ 2,50 $ |
 | Stockage GCS (modèles et artefacts) | — | environ 0,40 $ par mois |

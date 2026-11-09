@@ -82,7 +82,7 @@ Exemple de sortie :
 
 ## Limites
 
-Ce sont surtout des limites des données, à traiter en priorité 2 :
+Ce sont surtout des limites des données, à traiter en priorité 2. Le dataset v2 et le réentraînement corrigent les deux premières : voir [`01b_dataset_v2.md`](01b_dataset_v2.md).
 
 - **Le contenu s'éloigne souvent du fait de départ.** Beaucoup de faits générés par Gemini sont très courts ou génériques (« I read… » dans 13 % des cas), si bien que le modèle apprend à écrire un post LinkedIn quelconque plutôt qu'un post sur ce fait.
 - **Pas de sauts de ligne.** Les posts du dataset Kaggle ont perdu leurs retours à la ligne : le modèle ne peut donc pas les apprendre.

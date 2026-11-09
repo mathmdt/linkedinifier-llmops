@@ -1,6 +1,8 @@
 # 01 · Dataset (session 1)
 
 > Statut : **terminé**. 2 999 paires `input` → `output` dans BigQuery (`sanluma.linkedin_pairs`) et sur Cloud Storage.
+>
+> Ce dataset v1 a été remplacé par le **dataset v2** (posts absurdes générés à partir des faits) : voir [`01b_dataset_v2.md`](01b_dataset_v2.md).
 
 ## Objectif
 
