@@ -70,4 +70,41 @@ uv run python -m scripts.pipeline_runner --wait     # pipeline Vertex AI : forma
 uv run python -m scripts.pipeline_runner --epochs 2 --max-samples 100 --wait   # fine-tuning QLoRA sur T4, prédiction et évaluation (~3 h)
 ```
 
-Les étapes des sessions suivantes seront ajoutées au fur et à mesure.
+### Session 4 · Déploiement et application ([détails](docs/04_deployment_app.md))
+
+```bash
+uv run python -m scripts.register_model_with_custom_handler --model-uri gs://.../model   # Model Registry
+uv run python -m scripts.deploy_endpoint            # endpoint T4 (~0,84 $/h), puis GCP_ENDPOINT_ID dans .env
+uv run chainlit run app/main.py -w                  # app sur http://localhost:8000
+uv run python -m scripts.deploy_endpoint --delete   # supprimer l'endpoint après la démo
+```
+
+```bash
+uv run python -m scripts.evaluate_postprocessing    # gratuit : effet du post-traitement sur les prédictions existantes
+```
+
+La session 5 (monitoring avec Langfuse) sera ajoutée ensuite.
+
+## Coûts du projet
+
+Le projet GCP est partagé par la classe. Les montants sont des estimations faites à partir des tarifs publics de europe-west2, à vérifier dans Facturation → Rapports.
+
+| Dépensé jusqu'ici (9 novembre) | Usage | Coût estimé |
+|---|---|---|
+| Gemini (génération des faits) | 3 015 posts, 1,75 M tokens | 1,50 $ |
+| Fine-tuning sur T4 | environ 2,5 h, dont 3 runs échoués | 3,90 $ |
+| Prédictions sur T4 | environ 1,2 h | 1,10 $ |
+| Évaluations et frais de pipeline | 10 runs | 0,40 $ |
+| Endpoint T4 | environ 1 h 20 | 1,10 $ |
+| **Total** | | **environ 8 $** |
+
+| Relance | Durée | Coût estimé |
+|---|---|---|
+| Pipeline complète (fine-tuning 2 époques, prédiction et évaluation) | environ 3 h | 3 à 4 $ |
+| Prédiction et évaluation seules (fine-tuning en cache) | environ 35 min | moins de 1 $ |
+| Évaluation seule | environ 2 min | quelques centimes |
+| `evaluate_postprocessing` (prédictions existantes) | moins d'1 min | gratuit |
+| Enregistrement d'un modèle (`register_model_with_custom_handler`) | 1 min | gratuit (stockage seul) |
+| **Endpoint T4** (`deploy_endpoint`) | **environ 20 min de déploiement, puis à l'heure** | **environ 0,84 $/h tant qu'un modèle est déployé** |
+| Régénération des faits avec Gemini | environ 1 h | environ 1,50 $ |
+| Stockage GCS (modèles et artefacts) | — | environ 0,40 $ par mois |
