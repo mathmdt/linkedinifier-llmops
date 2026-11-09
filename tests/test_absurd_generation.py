@@ -92,3 +92,32 @@ def test_fact_prompt_lists_facts_to_avoid():
 
 def test_opening_key():
     assert opening_key("🚇 8:42 AM. The doors closed.") == "8 42 am"
+
+
+def _function_ast(source: str, name: str) -> str:
+    import ast
+
+    node = next(n for n in ast.walk(ast.parse(source)) if isinstance(n, ast.FunctionDef) and n.name == name)
+    node.body = [s for s in node.body if not (isinstance(s, ast.Expr) and isinstance(s.value, ast.Constant))]
+    return ast.unparse(node)
+
+
+@pytest.mark.parametrize("name", ["keywords", "keyword_overlap"])
+def test_evaluation_component_relevance_copy_is_in_sync(name):
+    import inspect
+    from pathlib import Path
+
+    import src.absurd_generation as absurd_generation
+
+    reference = _function_ast(inspect.getsource(absurd_generation), name)
+    assert _function_ast(Path("src/pipeline_components/evaluation_component.py").read_text(), name) == reference
+
+
+def test_rebalance_hashtag():
+    from src.absurd_generation import rebalance_hashtag
+
+    posts = [f"Post number {i}. #OperationalExcellence #Growth" for i in range(300)]
+    kept = sum("#OperationalExcellence" in rebalance_hashtag(p) for p in posts)
+    assert 60 < kept < 140  # ~1 in 3
+    assert rebalance_hashtag("No tag here. #Growth") == "No tag here. #Growth"
+    assert rebalance_hashtag(posts[0]) == rebalance_hashtag(posts[0])

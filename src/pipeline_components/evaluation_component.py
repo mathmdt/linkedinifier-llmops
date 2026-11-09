@@ -3,7 +3,8 @@
 There is no single right post for a banal fact, so overlap metrics (ROUGE, BLEU, string
 similarity) stay low by nature: they are mostly useful to compare runs. Exact match is dropped
 (always 0 on long free text). Style metrics check that the generated posts look like the real
-ones: length, hashtags, emojis.
+ones: length, hashtags, emojis. `fact_overlap` measures the relevance of the post to the fact
+(share of the fact's keywords found in the post).
 
 The model output is first post-processed with `postprocess_post` (loops, cut sentences,
 runaway hashtags, LinkedIn layout), the same post-processing as in serving. The raw output is kept in the CSV and its hashtag count logged.
@@ -199,6 +200,22 @@ def evaluation_component(
         text = clean_hashtags(text)
         return format_linkedin(text)
 
+    # Copy of src/absurd_generation.keywords / keyword_overlap (relevance of the post to the fact);
+    # tests/test_absurd_generation.py checks that both stay identical.
+    def keywords(text: str) -> set[str]:
+        """Content words, cut to 5 letters as a cheap stemmer (train / trains, coffee / coffees)."""
+        stopwords = set(
+            "i me my mine a an the to of in on at for and or but is was were be been am are this that it its with from "
+            "by about after before today yesterday morning afternoon evening night tonight week some so up out just get "
+            "got had have has do did not no our we us you your one two all again new last first".split()
+        )
+        return {w[:5] for w in re.findall(r"[a-z']+", text.lower()) if w not in stopwords and len(w) > 2}
+
+    def keyword_overlap(fact: str, post: str) -> float:
+        """Share of the fact's keywords found in the post (0 = unrelated, 1 = all there)."""
+        fact_words = keywords(fact)
+        return len(fact_words & keywords(post)) / max(len(fact_words), 1)
+
     def compute_metrics(user_input: str, response: str, reference: str) -> dict:
         sample = SingleTurnSample(
             user_input=str(user_input), response=str(response), reference=str(reference)
@@ -224,6 +241,10 @@ def evaluation_component(
         | style(row.extracted_response, "response")
         | style(row.reference, "reference")
         | {"raw_response_hashtags": len(re.findall(r"#\w+", row.raw_response))}
+        | {
+            "response_fact_overlap": keyword_overlap(row.user_input, row.extracted_response),
+            "reference_fact_overlap": keyword_overlap(row.user_input, row.reference),
+        }
         for row in df.itertuples()
     ]
     results = pd.concat([df.reset_index(drop=True), pd.DataFrame(scores)], axis=1)
@@ -233,7 +254,7 @@ def evaluation_component(
     for name in overlap_names:
         metrics.log_metric(f"{name}_mean", round(float(results[name].mean()), 4))
         metrics.log_metric(f"{name}_min", round(float(results[name].min()), 4))
-    for name in ["chars", "has_hashtag", "hashtags", "has_emoji"]:
+    for name in ["chars", "has_hashtag", "hashtags", "has_emoji", "fact_overlap"]:
         for prefix in ["response", "reference"]:
             metrics.log_metric(f"{prefix}_{name}_mean", round(float(results[f"{prefix}_{name}"].mean()), 4))
     metrics.log_metric("raw_response_hashtags_mean", round(float(results["raw_response_hashtags"].mean()), 4))

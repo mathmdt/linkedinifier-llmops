@@ -40,6 +40,7 @@ from src.absurd_generation import (
     normalize_post,
     opening_key,
     post_errors,
+    rebalance_hashtag,
 )
 from src.constants import (
     ABSURD_FACTS_JSONL_PATH,
@@ -224,7 +225,7 @@ def export_csv(facts: list[dict]) -> pd.DataFrame:
         [
             {
                 "input": r["fact"],
-                "output": r["post"],
+                "output": rebalance_hashtag(r["post"]),
                 "category": r["category"],
                 "mechanism": r["mechanism"],
                 "structure": r.get("structure", ""),
@@ -260,12 +261,16 @@ def print_diversity(pairs: pd.DataFrame) -> None:
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--n-facts", type=int, required=True, help="number of facts (and posts) to generate")
+    parser.add_argument("--export-only", action="store_true", help="only rebuild the CSV from the JSONL (no API call)")
     parser.add_argument("--batch-size", type=int, default=16, help="concurrent post requests")
     parser.add_argument(
         "--regenerate-outdated", action="store_true", help="regenerate posts made with an older prompt version"
     )
     args = parser.parse_args()
 
+    if args.export_only:
+        export_csv(read_jsonl(ROOT / ABSURD_FACTS_JSONL_PATH)[: args.n_facts])
+        return
     print(f"Model {GEMINI_MODEL} ({GEMINI_LOCATION})")
     client = make_client()
     facts = generate_facts(client, args.n_facts)

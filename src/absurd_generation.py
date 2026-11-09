@@ -11,6 +11,7 @@ Two prompts:
   and one exaggeration mechanism drawn at random to diversify the outputs.
 """
 
+import hashlib
 import re
 
 # ---------------------------------------------------------------------------------------------
@@ -254,13 +255,6 @@ OVERUSED_PATTERNS = [
 BANNED_POST_WORDS_RE = re.compile(
     r"\b(satire|satirical|parody|parodies|irony|ironic|ironically|joke|joking|humou?r|as an ai)\b", re.IGNORECASE
 )
-STOPWORDS = set(
-    "i me my mine a an the to of in on at for and or but is was were be been am are this that it its with from by "
-    "about after before today yesterday morning afternoon evening night tonight week some so up out just get got had "
-    "have has do did not no our we us you your one two all again new last first".split()
-)
-
-
 def build_post_prompt(fact: str, style: dict[str, tuple[str, str] | str], positives: list[tuple[str, str]]) -> str:
     """Few-shot prompt: good examples, bad examples, the style drawn for this post, then the fact.
 
@@ -304,13 +298,40 @@ def opening_key(post: str) -> str:
 
 def keywords(text: str) -> set[str]:
     """Content words, cut to 5 letters as a cheap stemmer (train / trains, coffee / coffees)."""
-    return {w[:5] for w in re.findall(r"[a-z']+", text.lower()) if w not in STOPWORDS and len(w) > 2}
+    stopwords = set(
+        "i me my mine a an the to of in on at for and or but is was were be been am are this that it its with from "
+        "by about after before today yesterday morning afternoon evening night tonight week some so up out just get "
+        "got had have has do did not no our we us you your one two all again new last first".split()
+    )
+    return {w[:5] for w in re.findall(r"[a-z']+", text.lower()) if w not in stopwords and len(w) > 2}
 
 
 def keyword_overlap(fact: str, post: str) -> float:
     """Share of the fact's keywords found in the post (0 = unrelated, 1 = all there)."""
     fact_words = keywords(fact)
     return len(fact_words & keywords(post)) / max(len(fact_words), 1)
+
+
+REPLACEMENT_HASHTAGS = [
+    "#ProcessOptimization", "#Execution", "#Efficiency", "#ContinuousImprovement", "#BusinessExcellence",
+    "#Productivity", "#Operations", "#Scale",
+]
+
+
+def rebalance_hashtag(post: str, tag: str = "#OperationalExcellence", keep_one_in: int = 3) -> str:
+    """Keep an overused hashtag in about 1 post out of `keep_one_in`, replace it elsewhere (deterministic).
+
+    Gemini puts #OperationalExcellence in ~31% of the posts: the fine-tuned model would learn it as a tic.
+    """
+    if tag.lower() not in post.lower():
+        return post
+    digest = int(hashlib.sha256(post.encode()).hexdigest()[:8], 16)
+    if digest % keep_one_in == 0:
+        return post
+    present = {t.lower() for t in re.findall(r"#\w+", post)}
+    candidates = [t for t in REPLACEMENT_HASHTAGS if t.lower() not in present] or [""]
+    replacement = candidates[digest % len(candidates)]
+    return re.sub(re.escape(tag) + r"\b", replacement, post, flags=re.IGNORECASE).replace("  ", " ").strip()
 
 
 def normalize_post(text: str) -> str:
