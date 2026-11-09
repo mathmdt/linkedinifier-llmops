@@ -22,5 +22,6 @@ pipeline.yaml
 linkedinifier-training-pipeline.json
 
 # Chainlit (generated at first run)
-.chainlit/
+.chainlit/translations/*
+!.chainlit/translations/en-US.json
 .files/

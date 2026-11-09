@@ -145,6 +145,26 @@ You have to take action. You have to be consistent.
 uv run python -m scripts.evaluate_postprocessing   # gratuit : tableau + 3 exemples dans data/processed/postprocessing_examples.md
 ```
 
+## Interface ThinkedIn
+
+L'app Chainlit s'appelle **ThinkedIn**, un clin d'œil à la « thought leadership ». Elle reprend la direction artistique de LinkedIn : fond gris clair, cartes blanches, bleu `#0a66c2`, police système, boutons « pilule ». Le mode sombre est géré aussi.
+
+- **Thème** : `public/theme.json` (palette clair et sombre) et `public/style.css` (zone de saisie, suggestions, bulle bleue pour le fait de l'utilisateur).
+- **Carte de post** : composant React `public/elements/PostCard.jsx`, alimenté par `app/presentation.py`. Elle contient :
+  - un en-tête d'auteur avec un titre de profil absurde (« Thought Leader in Thinking | 500+ connections ») ;
+  - le texte, replié après 3 paragraphes avec « …more » ;
+  - les hashtags en bleu ;
+  - une jauge de « thought-leadership » (pour l'humour, calculée à partir du vocabulaire, des hashtags et des emojis du post) ;
+  - des réactions et commentaires fictifs, mais stables pour un même post ;
+  - un bouton **Copy post** et un bouton **Another version**, qui relance la génération.
+- **Accueil** : logo, 4 faits suggérés cliquables, et un champ de saisie qui invite à « commencer un post ». L'envoi de fichiers est désactivé.
+- **Mode démo `MOCK_MODE=1`** : il affiche de vrais posts générés plus tôt par le modèle (`app/sample_posts.json`, après post-traitement), sans endpoint. C'est gratuit, mais le post n'a alors aucun rapport avec le fait tapé.
+- **Identité visuelle propre** : logo en ampoule et wordmark « ThinkedIn », sans reprendre le logo de LinkedIn, qui est une marque déposée. Une mention en bas de page précise qu'il s'agit d'une parodie, sans lien avec LinkedIn.
+
+```bash
+MOCK_MODE=1 uv run chainlit run app/main.py -w   # interface seule, gratuit
+```
+
 ## Checklist après la démo
 
 1. Supprimer l'endpoint : `uv run python -m scripts.deploy_endpoint --delete`.

@@ -3,10 +3,17 @@
 Run:
     uv run chainlit run app/main.py -w
 
-Set ECHO_MODE=1 to test the app without a deployed endpoint.
+Modes without a deployed endpoint (free):
+    MOCK_MODE=1 uv run chainlit run app/main.py -w   # real posts generated earlier by the model
+    ECHO_MODE=1 uv run chainlit run app/main.py -w   # echoes the fact (plumbing test)
+
+UI: theme in public/theme.json + public/style.css, post card in public/elements/PostCard.jsx.
 """
 
+import asyncio
+import json
 import os
+import random
 import sys
 from pathlib import Path
 
@@ -17,13 +24,24 @@ import requests
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from app.endpoint_client import predict  # noqa: E402
+from app.presentation import card_props  # noqa: E402
 from src.constants import MAX_INPUT_CHARS, MAX_INPUT_WORDS  # noqa: E402
 
 ECHO_MODE = os.getenv("ECHO_MODE", "0") == "1"
+MOCK_MODE = os.getenv("MOCK_MODE", "0") == "1"
+SAMPLE_POSTS = json.loads((Path(__file__).parent / "sample_posts.json").read_text())
+
 INVALID_INPUT_MESSAGE = (
-    f"Please send one short sentence about something banal that happened to you "
+    f"Please send **one short sentence** about something banal that happened to you "
     f"({MAX_INPUT_WORDS} words max), e.g. *I missed my train this morning.*"
 )
+
+STARTERS = [
+    ("🚆 Missed my train", "I missed my train this morning."),
+    ("☕ Broken coffee machine", "The coffee machine at my office has been broken since Monday."),
+    ("🥐 Croissants at the meeting", "My colleague brought croissants to the meeting."),
+    ("🌧️ Forgot my umbrella", "I forgot my umbrella and got wet on the way home."),
+]
 
 
 def is_valid_fact(text: str) -> bool:
@@ -32,22 +50,38 @@ def is_valid_fact(text: str) -> bool:
     return bool(stripped) and len(stripped.split()) <= MAX_INPUT_WORDS and len(stripped) <= MAX_INPUT_CHARS
 
 
-@cl.on_chat_start
-async def on_chat_start() -> None:
-    await cl.Message(
-        content=(
-            "Tell me something banal that happened to you today "
-            "(e.g. *I missed my train this morning.*), "
-            "and I'll turn it into an inspirational LinkedIn post. 🚀"
-        )
-    ).send()
-
-
-async def get_post(message: cl.Message) -> str:
-    """Call the endpoint (or echo) and return the generated post."""
+async def get_post(fact: str) -> str:
+    """Call the endpoint (or a free mode) and return the generated post."""
     if ECHO_MODE:
-        return f"[echo] {message.content}"
-    return await cl.make_async(predict)(message.content)
+        return f"[echo] {fact}"
+    if MOCK_MODE:
+        await asyncio.sleep(1.2)  # feel of a real generation
+        return random.choice(SAMPLE_POSTS)["post"]
+    return await cl.make_async(predict)(fact)
+
+
+async def send_post(fact: str) -> None:
+    """Show a writing indicator, generate, then display the post card."""
+    loader = cl.Message(content="💡 *Turning your banal fact into thought leadership…*")
+    await loader.send()
+    try:
+        post = await get_post(fact)
+    except requests.HTTPError as error:
+        loader.content = f"⚠️ Endpoint error {error.response.status_code}: {error.response.text[:300]}"
+        await loader.update()
+        return
+    except Exception as error:  # noqa: BLE001 - surface any error in the UI
+        loader.content = f"⚠️ Could not reach the model: {error}"
+        await loader.update()
+        return
+    await loader.remove()
+    card = cl.CustomElement(name="PostCard", props=card_props(fact, post), display="inline")
+    await cl.Message(content="", elements=[card]).send()
+
+
+@cl.set_starters
+async def set_starters() -> list[cl.Starter]:
+    return [cl.Starter(label=label, message=message) for label, message in STARTERS]
 
 
 @cl.on_message
@@ -55,10 +89,9 @@ async def on_message(message: cl.Message) -> None:
     if not is_valid_fact(message.content):  # do not pay for a generation that would go off the rails
         await cl.Message(content=INVALID_INPUT_MESSAGE).send()
         return
-    try:
-        answer = await get_post(message)
-    except requests.HTTPError as error:
-        answer = f"⚠️ Endpoint error {error.response.status_code}: {error.response.text[:300]}"
-    except Exception as error:  # noqa: BLE001 - surface any error in the UI
-        answer = f"⚠️ Could not reach the model: {error}"
-    await cl.Message(content=answer).send()
+    await send_post(message.content.strip())
+
+
+@cl.action_callback("regenerate")
+async def on_regenerate(action: cl.Action) -> None:
+    await send_post(action.payload["fact"])

@@ -75,7 +75,8 @@ uv run python -m scripts.pipeline_runner --epochs 2 --max-samples 100 --wait   #
 ```bash
 uv run python -m scripts.register_model_with_custom_handler --model-uri gs://.../model   # Model Registry
 uv run python -m scripts.deploy_endpoint            # endpoint T4 (~0,84 $/h), puis GCP_ENDPOINT_ID dans .env
-uv run chainlit run app/main.py -w                  # app sur http://localhost:8000
+uv run chainlit run app/main.py -w                  # app ThinkedIn sur http://localhost:8000
+MOCK_MODE=1 uv run chainlit run app/main.py -w      # interface seule, sans endpoint (gratuit)
 uv run python -m scripts.deploy_endpoint --delete   # supprimer l'endpoint après la démo
 ```
 
