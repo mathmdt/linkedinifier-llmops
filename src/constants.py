@@ -61,3 +61,10 @@ MAX_INPUT_WORDS = 30  # training facts have 19 words at most
 MAX_INPUT_CHARS = 200
 MAX_NEW_TOKENS = 350  # real posts: ~170 tokens on average, 355 at p99
 REPETITION_PENALTY_GENERATED = 1.1  # GeneratedOnlyRepetitionPenalty, generated tokens only
+
+# Data v2 - synthetic absurd posts (fact -> post, generated with Gemini)
+ABSURD_FACTS_JSONL_PATH = "data/processed/absurd_facts.jsonl"
+ABSURD_PAIRS_JSONL_PATH = "data/processed/absurd_pairs.jsonl"
+ABSURD_PAIRS_CSV_PATH = "data/processed/absurd_pairs.csv"
+ABSURD_TEMPERATURE = 1.0  # diversity of facts and posts
+ABSURD_FEW_SHOT = 6  # positive examples drawn per post prompt (out of 10)
