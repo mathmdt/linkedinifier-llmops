@@ -70,4 +70,13 @@ uv run python -m scripts.pipeline_runner --wait     # pipeline Vertex AI : forma
 uv run python -m scripts.pipeline_runner --epochs 2 --max-samples 100 --wait   # fine-tuning QLoRA sur T4, prédiction et évaluation (~3 h)
 ```
 
-Les étapes des sessions suivantes seront ajoutées au fur et à mesure.
+### Session 4 · Déploiement et application ([détails](docs/04_deployment_app.md))
+
+```bash
+uv run python -m scripts.register_model_with_custom_handler --model-uri gs://.../model   # Model Registry
+uv run python -m scripts.deploy_endpoint            # endpoint T4 (~0,50 $/h), puis GCP_ENDPOINT_ID dans .env
+uv run chainlit run app/main.py -w                  # app sur http://localhost:8000
+uv run python -m scripts.deploy_endpoint --delete   # supprimer l'endpoint après la démo
+```
+
+La session 5 (monitoring avec Langfuse) sera ajoutée ensuite.

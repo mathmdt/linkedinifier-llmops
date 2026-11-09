@@ -39,3 +39,19 @@ RAW_DATASET_URI = f"gs://{GCP_BUCKET_NAME}/{GCS_PAIRS_BLOB}"
 PIPELINE_ROOT_PATH = f"gs://{GCP_BUCKET_NAME}/linkedinifier/vertexai-pipeline-root/"
 PIPELINE_NAME = "linkedinifier-training-pipeline"
 TRAIN_TEST_SPLIT_RATIO = 0.1
+
+# Session 4 - serving
+MODEL_DISPLAY_NAME = "linkedinifier-phi3"
+ENDPOINT_DISPLAY_NAME = "linkedinifier-endpoint"
+# Pre-built Hugging Face container: same transformers version (4.46) as the fine-tuning
+SERVING_CONTAINER_IMAGE_URI = (
+    "us-docker.pkg.dev/deeplearning-platform-release/gcr.io/"
+    "huggingface-pytorch-inference-cu121.2-3.transformers.4-46.ubuntu2204.py311"
+)
+SERVING_MACHINE_TYPE = "n1-standard-8"
+SERVING_ACCELERATOR_TYPE = "NVIDIA_TESLA_T4"  # the fp16 model (~7.6 GB) fits in the 16 GB of a T4
+GCP_ENDPOINT_ID = os.getenv("GCP_ENDPOINT_ID")
+ENDPOINT_URL = (
+    f"https://{GCP_REGION}-aiplatform.googleapis.com/v1/projects/{GCP_PROJECT_ID}"
+    f"/locations/{GCP_REGION}/endpoints/{GCP_ENDPOINT_ID}:predict"
+)
