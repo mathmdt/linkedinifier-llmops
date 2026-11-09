@@ -17,8 +17,19 @@ import requests
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from app.endpoint_client import predict  # noqa: E402
+from src.constants import MAX_INPUT_CHARS, MAX_INPUT_WORDS  # noqa: E402
 
 ECHO_MODE = os.getenv("ECHO_MODE", "0") == "1"
+INVALID_INPUT_MESSAGE = (
+    f"Please send one short sentence about something banal that happened to you "
+    f"({MAX_INPUT_WORDS} words max), e.g. *I missed my train this morning.*"
+)
+
+
+def is_valid_fact(text: str) -> bool:
+    """A fact is one short sentence: not empty, at most MAX_INPUT_WORDS words / MAX_INPUT_CHARS chars."""
+    stripped = text.strip()
+    return bool(stripped) and len(stripped.split()) <= MAX_INPUT_WORDS and len(stripped) <= MAX_INPUT_CHARS
 
 
 @cl.on_chat_start
@@ -41,6 +52,9 @@ async def get_post(message: cl.Message) -> str:
 
 @cl.on_message
 async def on_message(message: cl.Message) -> None:
+    if not is_valid_fact(message.content):  # do not pay for a generation that would go off the rails
+        await cl.Message(content=INVALID_INPUT_MESSAGE).send()
+        return
     try:
         answer = await get_post(message)
     except requests.HTTPError as error:

@@ -1,7 +1,8 @@
 """Session 4 - Deploy the registered model to a Vertex AI endpoint on a T4 GPU, or tear it down.
 
-An endpoint with a GPU is billed every hour it is up (~0.5 USD/h for n1-standard-8 + T4):
-delete it after the demo.
+An endpoint is billed every hour a model is deployed on it, even without requests:
+~0.84 USD/h for n1-standard-8 (~0.44 USD/h) + T4 (~0.40 USD/h). Estimate from the public prices,
+to check in the GCP billing reports. Delete it right after the demo.
 
 Usage:
     uv run python -m scripts.deploy_endpoint                    # deploy the default version of the model

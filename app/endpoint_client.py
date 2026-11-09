@@ -5,13 +5,14 @@ from typing import Any
 import requests
 from google.auth.transport.requests import AuthorizedSession
 
-from src.constants import ENDPOINT_URL, GCP_PROJECT_ID
+from src.constants import ENDPOINT_URL, GCP_PROJECT_ID, MAX_NEW_TOKENS
 from src.gcp_auth import get_credentials
 
 MAX_ATTEMPTS = 2  # the endpoint sometimes drops a connection without response
 
-# The handler already defaults to the evaluated decoding (temperature 0.7, top_p 0.9)
-DEFAULT_GENERATION_PARAMETERS: dict[str, Any] = {"max_new_tokens": 400}
+# The handler already defaults to the evaluated decoding (temperature 0.7, top_p 0.9) and caps
+# max_new_tokens at the same value
+DEFAULT_GENERATION_PARAMETERS: dict[str, Any] = {"max_new_tokens": MAX_NEW_TOKENS}
 
 
 def get_session() -> AuthorizedSession:

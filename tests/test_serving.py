@@ -40,7 +40,7 @@ def test_predict_parses_response(monkeypatch, payload):
     assert endpoint_client.predict("I missed my train.") == "Missing my train taught me patience. #mindset"
     assert captured["url"].endswith(":predict")
     assert captured["body"]["instances"] == [{"message": "I missed my train."}]
-    assert captured["body"]["parameters"]["max_new_tokens"] == 400
+    assert captured["body"]["parameters"]["max_new_tokens"] == 350
 
 
 def test_predict_retries_once_on_dropped_connection(monkeypatch):
@@ -62,3 +62,40 @@ def test_split_gcs_uri():
     assert split_gcs_uri("gs://bucket/a/b/model/") == ("bucket", "a/b/model")
     with pytest.raises(ValueError):
         split_gcs_uri("/local/path")
+
+
+@pytest.mark.parametrize(
+    "text, expected",
+    [
+        ("I missed my train this morning.", True),
+        ("   ", False),
+        ("", False),
+        ("word " * 31, False),
+        ("a" * 201, False),
+        ("word " * 30, True),
+    ],
+)
+def test_app_input_validation(text, expected):
+    pytest.importorskip("chainlit")
+    from app.main import is_valid_fact
+
+    assert is_valid_fact(text) is expected
+
+
+@pytest.mark.parametrize(
+    "name", ["MAX_INPUT_WORDS", "MAX_INPUT_CHARS", "MAX_NEW_TOKENS", "REPETITION_PENALTY_GENERATED"]
+)
+def test_handler_constants_match(name):
+    """src/handler.py is self-contained: its copies of the limits must match src/constants.py."""
+    import ast
+    from pathlib import Path
+
+    from src import constants
+
+    tree = ast.parse(Path("src/handler.py").read_text())
+    value = next(
+        ast.literal_eval(node.value)
+        for node in tree.body
+        if isinstance(node, ast.Assign) and any(isinstance(t, ast.Name) and t.id == name for t in node.targets)
+    )
+    assert value == getattr(constants, name)

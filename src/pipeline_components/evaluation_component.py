@@ -5,8 +5,8 @@ similarity) stay low by nature: they are mostly useful to compare runs. Exact ma
 (always 0 on long free text). Style metrics check that the generated posts look like the real
 ones: length, hashtags, emojis.
 
-The model output is first cleaned with `clean_hashtags` (runaway hashtag lists), the same
-post-processing as in serving. The raw output is kept in the CSV and its hashtag count logged.
+The model output is first post-processed with `postprocess_post` (loops, cut sentences,
+runaway hashtags, LinkedIn layout), the same post-processing as in serving. The raw output is kept in the CSV and its hashtag count logged.
 """
 
 from kfp.dsl import Dataset, Input, Metrics, Output, component
@@ -46,9 +46,30 @@ def evaluation_component(
     metric_definitions = [RougeScore(), BleuScore(), NonLLMStringSimilarity()]
     overlap_names = [m.name for m in metric_definitions]
 
-    # Copy of src/post_processing.clean_hashtags (components cannot import src/);
+    # Copy of src/post_processing.py (components cannot import src/);
     # tests/test_post_processing.py checks that both stay identical.
+    def _split_sentences(text: str) -> list[str]:
+        """Split on sentence-ending punctuation and line breaks; '1.' markers stay with their item."""
+        parts = []
+        for line in re.split(r"\n+", text):
+            parts.extend(p for p in re.split(r"(?<=[.!?…])\s+", line.strip()) if p)
+        sentences = []
+        for part in parts:
+            if sentences and re.fullmatch(r"\d+[.)]", sentences[-1]):
+                sentences[-1] = f"{sentences[-1]} {part}"
+            else:
+                sentences.append(part)
+        return sentences
+
+    def _is_emoji(char: str) -> bool:
+        return unicodedata.category(char) == "So"
+
     def clean_hashtags(text: str, max_trailing: int = 5) -> str:
+        """Remove duplicate hashtags from the final hashtag block and keep at most `max_trailing`.
+
+        The fine-tuned model sometimes ends a post with a runaway list of hashtags
+        (`#radicalthoughts` x 40). Hashtags inside the body are left untouched.
+        """
         hashtag_re = re.compile(r"#\w+")
         trailing_block = re.search(r"(?:\s*#\w+)+\s*$", text)
         body, tail = (text[: trailing_block.start()], trailing_block.group()) if trailing_block else (text, "")
@@ -59,6 +80,124 @@ def evaluation_component(
                 seen.add(tag.lower())
                 kept.append(tag)
         return " ".join(part for part in [body.strip(), " ".join(kept)] if part)
+
+    def truncate_repetitions(text: str, max_repeats: int = 2) -> str:
+        """Cut the text before the first sentence that starts a loop.
+
+        Catches the loops of the model ("I've learned that coffee can be a way to..." x 10). A sentence
+        starts a loop when:
+        - its opening (4 first words, lowercase, no punctuation) appears for the (max_repeats + 1)th time;
+        - or its 3-word opening appears for the (max_repeats + 2)th time ("I had to make / ask / admit...":
+          a 3-fold anaphora is a LinkedIn classic, a 4th one is a loop);
+        - or it is an exact repeat of a previous sentence.
+        """
+        counts: dict[str, int] = {}
+        seen: set[str] = set()
+        kept = []
+        for sentence in _split_sentences(text):
+            words = re.sub(r"[^\w\s']", " ", sentence.lower()).split()
+            key4, key3, full = "4:" + " ".join(words[:4]), "3:" + " ".join(words[:3]), " ".join(words)
+            counts[key4] = counts.get(key4, 0) + 1
+            counts[key3] = counts.get(key3, 0) + 1
+            is_loop = len(words) >= 3 and (counts[key4] > max_repeats or counts[key3] > max_repeats + 1)
+            if is_loop or (full and full in seen):
+                break
+            seen.add(full)
+            kept.append(sentence)
+        return " ".join(kept)
+
+    def trim_incomplete_sentence(text: str) -> str:
+        """Drop the last sentence when it was cut by the token limit.
+
+        A text is complete when it ends with . ! ? … ) " ” ’, a hashtag or an emoji.
+        If dropping the sentence would empty the text, it is returned as is.
+        """
+        stripped = re.sub(r"\s*#+$", "", text.strip())  # dangling '#' cut by the token limit
+        if not stripped:
+            return stripped
+        last_char = stripped.rstrip("️‍")[-1:]
+        if re.search(r"[.!?…)\"”’]$|#\w+$", stripped) or (last_char and _is_emoji(last_char)):
+            return stripped
+        sentences = _split_sentences(stripped)
+        if len(sentences) <= 1:
+            return stripped
+        return " ".join(sentences[:-1])
+
+    def format_linkedin(text: str, max_paragraph_chars: int = 200) -> str:
+        """Lay the post out like a LinkedIn post, without changing its words (idempotent).
+
+        - first sentence = hook, alone on its line;
+        - body in paragraphs of 1-2 sentences (~200 chars max);
+        - enumerations (1. / 1) / First, Second, ... / - ) become "• " bullets when there are 2+ items;
+        - final hashtag block on its own line.
+        Blocks are separated by a blank line: Chainlit's Markdown merges single line breaks.
+        """
+        marker_re = re.compile(r"^(?:•\s*|\d+[.)]\s+|-\s+|(?:First|Second|Third|Fourth|Fifth|Finally|Lastly),\s+)")
+        trailing_block = re.search(r"(?:\s*#\w+)+\s*$", text)
+        body, tags = (text[: trailing_block.start()], trailing_block.group()) if trailing_block else (text, "")
+        tags = " ".join(tags.split())
+
+        # Units: ("item", text) for an enumeration item, ("sentence", text) otherwise.
+        # An item runs until the next item; the last item is only its own sentence/line.
+        units: list[list[str]] = []
+        for line in [line.strip() for line in body.split("\n") if line.strip()]:
+            if line.startswith("•"):  # already formatted bullet: keep the whole line as one item
+                units.append(["item", line])
+                continue
+            for sentence in _split_sentences(line):
+                units.append(["item" if marker_re.match(sentence) else "sentence", sentence])
+
+        # Attach the sentences between two items to the previous item
+        merged: list[list[str]] = []
+        for index, (kind, value) in enumerate(units):
+            next_item_later = any(k == "item" for k, _ in units[index + 1 :])
+            if kind == "sentence" and merged and merged[-1][0] == "item" and next_item_later:
+                merged[-1][1] += " " + value
+            else:
+                merged.append([kind, value])
+
+        # Bullets only for runs of 2+ consecutive items; lone items go back to plain sentences
+        blocks: list[str] = []
+        paragraph: list[str] = []
+
+        def flush() -> None:
+            if paragraph:
+                blocks.append(" ".join(paragraph))
+                paragraph.clear()
+
+        for index, (kind, value) in enumerate(merged):
+            in_run = kind == "item" and (
+                (index > 0 and merged[index - 1][0] == "item")
+                or (index + 1 < len(merged) and merged[index + 1][0] == "item")
+            )
+            if in_run:
+                flush()
+                item = marker_re.sub("", value, count=1).strip()
+                blocks.append("• " + item[:1].upper() + item[1:])
+                continue
+            if not blocks and not paragraph:  # hook
+                blocks.append(value)
+                continue
+            fits = (
+                len(paragraph) < 2
+                and len(" ".join(paragraph + [value])) <= max_paragraph_chars
+                and (not paragraph or re.search(r"[.!?…)\"”’]$", paragraph[-1]))
+            )
+            if not fits:
+                flush()
+            paragraph.append(value)
+        flush()
+
+        if tags:
+            blocks.append(tags)
+        return "\n\n".join(blocks)
+
+    def postprocess_post(text: str) -> str:
+        """Full post-processing of a generated post."""
+        text = truncate_repetitions(text)
+        text = trim_incomplete_sentence(text)
+        text = clean_hashtags(text)
+        return format_linkedin(text)
 
     def compute_metrics(user_input: str, response: str, reference: str) -> dict:
         sample = SingleTurnSample(
@@ -77,7 +216,7 @@ def evaluation_component(
 
     df = pd.read_csv(predictions.path).fillna("")
     df["raw_response"] = df["extracted_response"]
-    df["extracted_response"] = df["raw_response"].apply(clean_hashtags)
+    df["extracted_response"] = df["raw_response"].apply(postprocess_post)
     logger.info("Evaluating %d predictions with %s + style metrics", len(df), overlap_names)
 
     scores = [

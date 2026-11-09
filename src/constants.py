@@ -55,3 +55,9 @@ ENDPOINT_URL = (
     f"https://{GCP_REGION}-aiplatform.googleapis.com/v1/projects/{GCP_PROJECT_ID}"
     f"/locations/{GCP_REGION}/endpoints/{GCP_ENDPOINT_ID}:predict"
 )
+
+# Session 4 - output fixes (input / output limits, decoding anti-loop)
+MAX_INPUT_WORDS = 30  # training facts have 19 words at most
+MAX_INPUT_CHARS = 200
+MAX_NEW_TOKENS = 350  # real posts: ~170 tokens on average, 355 at p99
+REPETITION_PENALTY_GENERATED = 1.1  # GeneratedOnlyRepetitionPenalty, generated tokens only
