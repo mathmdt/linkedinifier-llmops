@@ -64,4 +64,10 @@ uv run pytest                                       # tests unitaires
 uv run python -m scripts.pipeline_runner --wait     # pipeline Vertex AI : format chat + split train/test (90/10)
 ```
 
+### Session 3 · Fine-tuning, prédiction et évaluation ([détails](docs/03_fine_tuning_evaluation.md))
+
+```bash
+uv run python -m scripts.pipeline_runner --epochs 2 --max-samples 100 --wait   # fine-tuning QLoRA sur T4, prédiction et évaluation (~3 h)
+```
+
 Les étapes des sessions suivantes seront ajoutées au fur et à mesure.
