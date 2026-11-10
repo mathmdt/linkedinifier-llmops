@@ -68,6 +68,15 @@ uv run python -m scripts.generate_absurd_dataset --n-facts 1500   # 1 500 faits 
 uv run python scripts/upload_to_gcp.py                            # GCS + table BigQuery sanluma.absurd_pairs (--dataset v1 pour l'ancien)
 ```
 
+#### Qualité du dataset v2 ([détails](docs/01c_dataset_v2_quality.md))
+
+Gratuit et local (aucun appel à Gemini ni à Vertex AI) : structure, diversité, fuite entre entraînement et test, kit d'annotation humaine ([grille](docs/annotation_guide.md)).
+
+```bash
+uv run python -m scripts.dataset_quality.run_all    # 4 parties (~15 s) → data/processed/quality/ (dont annotation_A.xlsx et annotation_B.xlsx)
+uv run python -m scripts.dataset_quality.annotation_agreement --a annotation_A.xlsx --b annotation_B.xlsx   # accord entre annotateurs, une fois les fichiers remplis
+```
+
 ### Session 2 · Transformation des données ([détails](docs/02_data_transformation.md))
 
 ```bash
