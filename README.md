@@ -103,6 +103,19 @@ uv run python -m scripts.deploy_endpoint --delete   # supprimer l'endpoint aprè
 uv run python -m scripts.evaluate_postprocessing    # gratuit : effet du post-traitement sur les prédictions existantes
 ```
 
+#### Tests réels sur Colab, sans endpoint
+
+Le modèle v2 écrit des posts sur de nouveaux faits (faits du brief, vos faits, cas limites, sujets sensibles), comparé à Phi-3 sans fine-tuning. Liste des faits : `data/real_world_facts.csv`.
+
+```bash
+uv run python -m scripts.real_world_test prepare    # gratuit : faits, handler.py et prompts → gs://.../real_world/inputs/
+# puis notebooks/real_world_test_colab.ipynb sur Colab (GPU T4 gratuit, ~0,90 $ pour télécharger le modèle depuis GCS)
+uv run python -m scripts.real_world_test analyze    # gratuit : indicateurs et rapport → data/processed/real_world/report.md
+uv run python -m scripts.real_world_test analyze --file ~/Downloads/results_v2.csv   # idem, à partir du CSV téléchargé depuis Colab
+```
+
+Résultats et verdict : [docs/03b_real_world_tests.md](docs/03b_real_world_tests.md).
+
 La session 5 (monitoring avec Langfuse) sera ajoutée ensuite.
 
 ## Coûts du projet
