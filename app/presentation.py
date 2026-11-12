@@ -104,3 +104,12 @@ def closest_sample(fact: str, samples: list[dict]) -> dict:
         return shared, _stable_int(fact + sample["fact"], "mock")
 
     return max(samples, key=score)
+
+
+def split_hashtags(post: str) -> tuple[str, str]:
+    """LinkedOut Loud page: (body, final hashtag line). Only a last block made only of hashtags is split."""
+    blocks = post.rstrip().split("\n")
+    last = blocks[-1].strip()
+    if len(blocks) > 1 and last and all(word.startswith("#") for word in last.split()):
+        return "\n".join(blocks[:-1]).rstrip(), last
+    return post.strip(), ""
