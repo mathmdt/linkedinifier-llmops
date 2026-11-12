@@ -1,6 +1,6 @@
 # 05 · Monitoring (session 5)
 
-> Statut : **code prêt et testé, à brancher sur un compte Langfuse**. Chaque génération de l'app (page et chat) est tracée dans Langfuse avec son fait, son post, sa latence, son interface, son mode et un score. Les retours implicites (post copié, post « remixé ») et les entrées refusées sont aussi suivis. Sans clés Langfuse, le monitoring est coupé et l'app fonctionne comme avant.
+> Statut : **branché sur Langfuse Cloud et vérifié en mode démo** (12 novembre) : 2 générations, 1 phrase refusée et leurs scores (`hype`, `copied`, `remixed`) sont bien arrivés dans l'environnement `mock`. Reste la démo sur l'endpoint. Chaque génération de l'app (page et chat) est tracée dans Langfuse avec son fait, son post, sa latence, son interface, son mode et un score. Les retours implicites (post copié, post « remixé ») et les entrées refusées sont aussi suivis. Sans clés Langfuse, le monitoring est coupé et l'app fonctionne comme avant.
 
 ## Objectif
 
@@ -56,6 +56,39 @@ Suivre l'app en production pendant la démo, comme dans le cours : qui génère 
 - **Erreurs** : filtrer par niveau `ERROR`.
 - **Scores** : moyenne de `hype`, part des posts `copied` et `remixed`. Un taux de remix élevé sur un type de fait montre où le modèle déçoit.
 - **Sessions** : l'enchaînement des posts d'une même visite.
+
+## LLM as a judge
+
+Gemini relit les posts tracés dans Langfuse et les note avec **la même grille que l'annotation humaine** ([annotation_guide.md](annotation_guide.md)) : pertinence, humour, sérieux total, cohérence et style LinkedIn, de 1 à 5, plus « à exclure ». Les notes sont écrites dans Langfuse, sur la trace du post.
+
+- **Code** : la grille, le prompt du juge et la validation de sa réponse dans `src/llm_judge.py` (testés dans `tests/test_llm_judge.py`, sans réseau) ; la lecture des traces, l'appel à Gemini et l'écriture des scores dans `scripts/llm_judge.py`.
+- **Scores ajoutés** : `judge_pertinence`, `judge_humour`, `judge_serieux_total`, `judge_coherence`, `judge_style_linkedin` (1 à 5), `judge_overall` (moyenne, avec le commentaire du juge) et `judge_exclude`. Ils sont attachés à l'observation `phi3-v2`, dans le même environnement que le post.
+- **Juge** : `gemini-3.8-flash` sur Vertex AI, température 0, réponse JSON validée (un score manquant ou hors de 1 à 5 est rejeté, le post est sauté).
+- **Fait de référence** : en mode démo, le post affiché est celui du fait de test le plus proche. Le juge le compare à ce fait (`shown_fact`), pas à la phrase tapée, sinon la pertinence serait injustement basse.
+- **Rien n'est noté deux fois** : le script saute les traces qui ont déjà un `judge_overall`. On peut le relancer après chaque démo.
+- **Coût** : environ 0,0008 $ par post (mesuré : 0,0016 $ pour 2 posts), soit moins de 0,10 $ pour 100 posts. `--limit` (50 par défaut) plafonne le nombre de posts notés à chaque lancement.
+
+```bash
+uv run python -m scripts.llm_judge --dry-run                # liste les posts à noter, sans appeler Gemini
+uv run python -m scripts.llm_judge                          # posts de la démo (environnement "endpoint")
+uv run python -m scripts.llm_judge --environment mock       # essais gratuits en mode démo
+```
+
+### Pourquoi un juge Gemini et pas les évaluateurs intégrés de Langfuse
+
+Langfuse sait aussi lancer un « LLM-as-a-judge » depuis son interface, mais il faut lui confier une clé d'API d'un fournisseur de LLM (OpenAI, Anthropic ou un compte de service Google). Le script réutilise l'accès Gemini déjà en place pour le dataset v2, sans nouvelle clé à stocker chez un tiers. Le résultat dans Langfuse est le même : des scores sur chaque trace, filtrables et visibles dans les tableaux de bord.
+
+### Limites
+
+- **Le juge est de la même famille que l'auteur des données d'entraînement** : Gemini a écrit les posts du dataset v2, il risque de préférer ce style (biais d'auto-préférence). Pour le mesurer, comparer ses notes à celles des deux annotateurs humains sur les mêmes 80 paires.
+- **L'humour reste subjectif** : la note d'humour du juge est un indicateur, pas une vérité. Les signaux `copied` et `remixed` des vrais utilisateurs la complètent.
+
+### Premier essai (mode démo, 12 novembre)
+
+| Fait du post | Global | Commentaire du juge (extrait) |
+|---|---:|---|
+| My dog carried a dry pinecone onto the living room rug. | 4,4 / 5 | « A great blend of corporate jargon and deadpan delivery… » |
+| My train car passed an empty freight yard outside the city center. | 4,6 / 5 | « Brilliant translation of an empty freight yard into corporate jargon… » |
 
 ## Résultats
 
