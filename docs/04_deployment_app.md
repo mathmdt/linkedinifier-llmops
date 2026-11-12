@@ -170,6 +170,25 @@ L'app Chainlit s'appelle **ThinkedIn**, un clin d'œil à la « thought leadersh
 MOCK_MODE=1 uv run chainlit run app/main.py -w   # interface seule, gratuit
 ```
 
+## Page LinkedOut Loud
+
+Une page de traduction pour la démo, sur ordinateur, dans l'esprit de Google Traduction : à gauche la phrase banale, à droite le post LinkedIn. Elle reprend la matière de la maquette « LinkedOut Loud » (panneau bleu translucide, boutons en relief, polices Inter Tight et Instrument Serif), en version minimaliste : pas de textes décoratifs, pas de sections sous l'écran. En fond, un collage animé de petites silhouettes en trame de points bleue (l'auteur du post) ; les boutons jaunes ont une texture de plastique froissé. Le chat Chainlit reste disponible sur `/chat`.
+
+- **Serveur** (`app/server.py`) : FastAPI sert la page (`public/home/`), une petite API et le chat Chainlit monté sur `/chat` (`mount_chainlit`). Un seul processus, une seule commande.
+  - `GET /api/config` : mode (endpoint, mock, echo), faits d'exemple et un vrai post du v2 affiché au chargement.
+  - `POST /api/generate` : même validation que le chat (30 mots, 200 caractères, sinon 422 sans appeler le modèle), puis génération.
+- **Code commun** (`app/generation.py`) : les modes, la validation et l'appel à l'endpoint, partagés par la page et le chat. `app/main.py` ne contient plus que l'interface Chainlit.
+- **Panneau de gauche** : grand champ de saisie, compteur de mots, bouton **Translate** (ou Entrée), 4 faits d'exemple cliquables. La maquette proposait 4 tons (« Level of delusion ») ; le modèle n'en a qu'un, ils sont donc remplacés par ces exemples.
+- **Panneau de droite** : le post sous forme de carte LinkedIn (titre de profil absurde, texte, hashtags, réactions fictives) et une jauge **Basic → Visionary**, le score de `presentation.py`. **Remix ↻** relance la génération sur la même phrase (désactivé en mode démo, où le post serait identique). **Copy & post on LinkedIn** copie le post puis ouvre la fenêtre de nouveau post de LinkedIn (`/sharing/compose`) : on colle le texte, rien n'est publié automatiquement.
+- **États** : message si la phrase est vide ou trop longue, carte en attente pendant la génération (10 à 20 s sur l'endpoint), erreur affichée dans la carte, note « Demo mode » quand le post vient du fait de test le plus proche.
+- **Pensée pour un écran d'ordinateur** (1 100 px de large au minimum), pas pour le téléphone.
+- **Parodie** : le wordmark « Linked**Out** Loud » détourne le nom, sans reprendre le logo de LinkedIn. La mention « Independent project, not affiliated with LinkedIn » est en bas de page.
+
+```bash
+MOCK_MODE=1 uv run uvicorn app.server:app --reload   # page + chat, gratuit
+uv run uvicorn app.server:app --reload               # avec l'endpoint (GCP_ENDPOINT_ID dans .env)
+```
+
 ## Checklist après la démo
 
 1. Supprimer l'endpoint : `uv run python -m scripts.deploy_endpoint --delete`.

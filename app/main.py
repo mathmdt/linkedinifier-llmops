@@ -8,11 +8,9 @@ Modes without a deployed endpoint (free):
     ECHO_MODE=1 uv run chainlit run app/main.py -w   # echoes the fact (plumbing test)
 
 UI: theme in public/theme.json + public/style.css, post card in public/elements/PostCard.jsx.
+The same app is also served at /chat by app/server.py, next to the LinkedOut Loud page.
 """
 
-import asyncio
-import json
-import os
 import sys
 from pathlib import Path
 
@@ -22,48 +20,20 @@ import requests
 # Make `src.` and `app.` importable when launched with `chainlit run app/main.py`
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from app.endpoint_client import predict  # noqa: E402
-from app.presentation import card_props, closest_sample  # noqa: E402
-from src.constants import MAX_INPUT_CHARS, MAX_INPUT_WORDS  # noqa: E402
-
-ECHO_MODE = os.getenv("ECHO_MODE", "0") == "1"
-MOCK_MODE = os.getenv("MOCK_MODE", "0") == "1"
-SAMPLE_POSTS = json.loads((Path(__file__).parent / "sample_posts.json").read_text())
-
-INVALID_INPUT_MESSAGE = (
-    f"Please send **one short sentence** about something banal that happened to you "
-    f"({MAX_INPUT_WORDS} words max), e.g. *I missed my train this morning.*"
+from app.generation import (  # noqa: E402
+    INVALID_INPUT_MESSAGE,
+    MOCK_STARTERS,  # noqa: F401 - re-exported for tests
+    STARTERS,  # noqa: F401
+    generate,
+    is_valid_fact,
+    starters,
 )
-
-STARTERS = [
-    ("🚆 Missed my train", "I missed my train this morning."),
-    ("☕ Broken coffee machine", "The coffee machine at my office has been broken since Monday."),
-    ("🥐 Croissants at the meeting", "My colleague brought croissants to the meeting."),
-    ("🌧️ Forgot my umbrella", "I forgot my umbrella and got wet on the way home."),
-]
-MOCK_STARTERS = [  # facts of the test set, so that mock mode shows their real post
-    ("🪥 Last drop of toothpaste", "I squeezed the exact last drop of toothpaste onto my brush."),
-    ("🧈 New butter knife", "I bought a stainless steel butter knife at the cookware shop."),
-    ("🐕 Dog and pinecone", "My dog carried a dry pinecone onto the living room rug."),
-    ("🛒 Groceries in one trip", "I carried all my grocery bags from the car inside in one trip."),
-]
-
-
-def is_valid_fact(text: str) -> bool:
-    """A fact is one short sentence: not empty, at most MAX_INPUT_WORDS words / MAX_INPUT_CHARS chars."""
-    stripped = text.strip()
-    return bool(stripped) and len(stripped.split()) <= MAX_INPUT_WORDS and len(stripped) <= MAX_INPUT_CHARS
+from app.presentation import card_props  # noqa: E402
 
 
 async def get_post(fact: str) -> tuple[str, str]:
     """Call the endpoint (or a free mode) and return (fact shown on the card, generated post)."""
-    if ECHO_MODE:
-        return fact, f"[echo] {fact}"
-    if MOCK_MODE:  # real post of the v2 model on the closest test fact
-        await asyncio.sleep(1.2)  # feel of a real generation
-        sample = closest_sample(fact, SAMPLE_POSTS)
-        return sample["fact"], sample["post"]
-    return fact, await cl.make_async(predict)(fact)
+    return await cl.make_async(generate)(fact)
 
 
 async def send_post(fact: str) -> None:
@@ -88,13 +58,13 @@ async def send_post(fact: str) -> None:
 
 @cl.set_starters
 async def set_starters() -> list[cl.Starter]:
-    return [cl.Starter(label=label, message=message) for label, message in (MOCK_STARTERS if MOCK_MODE else STARTERS)]
+    return [cl.Starter(label=label, message=message) for label, message in starters()]
 
 
 @cl.on_message
 async def on_message(message: cl.Message) -> None:
     if not is_valid_fact(message.content):  # do not pay for a generation that would go off the rails
-        await cl.Message(content=INVALID_INPUT_MESSAGE).send()
+        await cl.Message(content=f"**{INVALID_INPUT_MESSAGE}**").send()
         return
     await send_post(message.content.strip())
 
