@@ -31,6 +31,7 @@ Le **dataset v2** fait l'inverse : Gemini part d'un fait banal et écrit un post
 | [01c_dataset_v2_quality.md](01c_dataset_v2_quality.md) | Qualité du dataset v2 : structure, diversité, fuite train/test, annotation humaine | 1 |
 | [02_data_transformation.md](02_data_transformation.md) | Format chat, split train/test, Cloud Storage | 2 |
 | [03_fine_tuning_evaluation.md](03_fine_tuning_evaluation.md) | Fine-tuning LoRA, prédiction, évaluation | 3 |
+| [03b_real_world_tests.md](03b_real_world_tests.md) | Tests réels du modèle v2 sur de nouveaux faits (Colab, sans endpoint) | 3 |
 | [04_deployment_app.md](04_deployment_app.md) | Model Registry, Endpoint, app Chainlit | 4 |
 | [05_monitoring.md](05_monitoring.md) | Monitoring avec Langfuse | 5 |
 

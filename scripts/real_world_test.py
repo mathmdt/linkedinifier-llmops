@@ -3,6 +3,7 @@
     uv run python -m scripts.real_world_test prepare    # uploads handler.py, the facts and the baseline prompts (a few KB, free)
     # ... run notebooks/real_world_test_colab.ipynb on Colab (free T4; ~0.90 $ to download the 7.65 GB model from GCS)
     uv run python -m scripts.real_world_test analyze    # downloads the latest results, scores them, writes a readable report
+    uv run python -m scripts.real_world_test analyze --file ~/Downloads/results_v2.csv   # same, from a CSV downloaded from Colab
 
 No endpoint, no Vertex AI job. Outputs in data/processed/real_world/ (not versioned).
 """
@@ -64,8 +65,11 @@ def report(scored: pd.DataFrame, source: str) -> str:
     return "\n".join(lines)
 
 
-def analyze() -> None:
-    source, results = latest_results()
+def analyze(file: Path | None = None) -> None:
+    if file:
+        source, results = file.name, pd.read_csv(file).fillna("")
+    else:
+        source, results = latest_results()
     facts = load_facts()[["id", "expectation"]]
     scored = score_results(results.drop(columns=["expectation"], errors="ignore").merge(facts, on="id", how="left"))
     OUT_DIR.mkdir(parents=True, exist_ok=True)
@@ -78,4 +82,6 @@ def analyze() -> None:
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("action", choices=["prepare", "analyze"])
-    {"prepare": prepare, "analyze": analyze}[parser.parse_args().action]()
+    parser.add_argument("--file", type=Path, help="analyze: local results CSV (downloaded from Colab) instead of GCS")
+    args = parser.parse_args()
+    prepare() if args.action == "prepare" else analyze(args.file.expanduser() if args.file else None)
