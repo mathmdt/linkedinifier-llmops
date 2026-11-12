@@ -114,7 +114,7 @@ reaction_on_message_received = false
 
 [UI]
 # Name of the assistant.
-name = "ThinkedIn"
+name = "LinkedOut Loud"
 
 default_theme = "light"
 
@@ -136,7 +136,7 @@ language = "en-US"  # the model writes in English
 confirm_new_chat = true
 
 # Description of the assistant. This is used for HTML tags.
-description = "ThinkedIn: turn a banal fact from your day into an inspirational LinkedIn-style post. Parody, not affiliated with LinkedIn."
+description = "LinkedOut Loud: turn a banal fact from your day into an inspirational LinkedIn-style post. Parody, not affiliated with LinkedIn."
 
 # Chain of Thought (CoT) display mode. Can be "hidden", "tool_call" or "full".
 cot = "hidden"

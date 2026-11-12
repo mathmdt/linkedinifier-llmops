@@ -167,6 +167,11 @@ footer a{color:#FFFFFF;font-weight:700}
   const $ = (id) => document.getElementById(id);
   const plain = $("plain"), go = $("go"), remix = $("remix"), share = $("share"), card = $("card");
   let current = null, busy = false, mode = "endpoint";
+  let session = null;  // groups the posts of this visit in Langfuse (monitoring)
+  try { session = sessionStorage.getItem("lol-session") || crypto.randomUUID(); sessionStorage.setItem("lol-session", session); } catch { session = null; }
+  const feedback = (kind) => current && current.traceId && fetch("/api/feedback", {
+    method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ traceId: current.traceId, kind }),
+  }).catch(() => {});
 
   const words = (t) => t.trim().split(/\s+/).filter(Boolean).length;
   const fmt = (n) => Number(n).toLocaleString("en-US");
@@ -225,7 +230,7 @@ footer a{color:#FFFFFF;font-weight:700}
     say("Generating your post");
     try {
       const res = await fetch("/api/generate", {
-        method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ fact }),
+        method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ fact, session }),
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(data.error || `Error ${res.status}`);
@@ -256,14 +261,34 @@ footer a{color:#FFFFFF;font-weight:700}
   $("form").addEventListener("submit", (e) => { e.preventDefault(); submit(); });
   plain.addEventListener("input", () => { validate(); if (!$("hint").hidden) showHint(""); });
   plain.addEventListener("keydown", (e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); submit(); } });
-  remix.addEventListener("click", () => current && generate(current.typedFact));
+  remix.addEventListener("click", () => { if (!current) return; feedback("remixed"); generate(current.typedFact); });
 
-  share.addEventListener("click", async () => {
+  // Synchronous copy, inside the click: it must happen before LinkedIn's tab takes the focus,
+  // otherwise Chrome refuses it. The async Clipboard API is only a fallback.
+  function copySync(text) {
+    const area = document.createElement("textarea");
+    area.value = text;
+    area.setAttribute("readonly", "");
+    area.style.cssText = "position:fixed;top:0;left:0;opacity:0;pointer-events:none";
+    document.body.appendChild(area);
+    area.select();
+    let ok = false;
+    try { ok = document.execCommand("copy"); } catch { ok = false; }
+    area.remove();
+    return ok;
+  }
+
+  share.addEventListener("click", () => {
     if (!current) return;
-    try { await navigator.clipboard.writeText(current.post); share.textContent = "Copied! Paste it on LinkedIn ↗"; }
-    catch { share.textContent = "Copy failed, opening LinkedIn ↗"; }
+    const done = (ok) => {
+      if (ok) feedback("copied");
+      share.textContent = ok ? "Copied! Paste it on LinkedIn (⌘V) ↗" : "Copy failed: select the post and copy it ↗";
+      setTimeout(() => (share.textContent = "Copy & post on LinkedIn ↗"), 3000);
+    };
+    if (copySync(current.post)) done(true);
+    else if (navigator.clipboard) navigator.clipboard.writeText(current.post).then(() => done(true), () => done(false));
+    else done(false);
     window.open(LINKEDIN_COMPOSE, "_blank", "noopener");
-    setTimeout(() => (share.textContent = "Copy & post on LinkedIn ↗"), 2500);
   });
 
   fetch("/api/config").then((r) => r.json()).then((cfg) => {

@@ -96,7 +96,7 @@ uv run python -m scripts.register_model_with_custom_handler --model-uri gs://...
 uv run python -m scripts.deploy_endpoint            # endpoint T4 (~0,84 $/h), puis GCP_ENDPOINT_ID dans .env
 uv run uvicorn app.server:app --reload             # page LinkedOut Loud sur http://localhost:8000, chat Chainlit sur /chat
 MOCK_MODE=1 uv run uvicorn app.server:app --reload # sans endpoint (gratuit) : vrais posts du modèle v2 sur ses 150 faits de test
-uv run chainlit run app/main.py -w                  # chat ThinkedIn seul (mêmes modes MOCK_MODE / ECHO_MODE)
+uv run chainlit run app/main.py -w                  # chat LinkedOut Loud seul (mêmes modes MOCK_MODE / ECHO_MODE)
 uv run python -m scripts.deploy_endpoint --delete   # supprimer l'endpoint après la démo
 ```
 
@@ -117,7 +117,13 @@ uv run python -m scripts.real_world_test analyze --file ~/Downloads/results_v2.c
 
 Résultats et verdict : [docs/03b_real_world_tests.md](docs/03b_real_world_tests.md).
 
-La session 5 (monitoring avec Langfuse) sera ajoutée ensuite.
+### Session 5 · Monitoring ([détails](docs/05_monitoring.md))
+
+Chaque génération (page et chat) est tracée dans Langfuse Cloud (plan Hobby gratuit) : fait, post, latence, erreurs, scores `hype`, `copied` et `remixed`. Clés `LANGFUSE_*` dans `.env` (voir `.env.example`) ; sans clés, le monitoring est coupé.
+
+```bash
+MOCK_MODE=1 uv run uvicorn app.server:app --reload   # gratuit : traces dans l'environnement "mock" de Langfuse
+```
 
 ## Coûts du projet
 

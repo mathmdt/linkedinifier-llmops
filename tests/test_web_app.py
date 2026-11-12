@@ -3,13 +3,14 @@
 import pytest
 from fastapi.testclient import TestClient
 
-from app import generation
+from app import generation, monitoring
 from app.presentation import split_hashtags
 
 
 @pytest.fixture
 def client(monkeypatch):
     monkeypatch.setattr(generation, "MOCK_DELAY_SECONDS", 0)
+    monkeypatch.setattr(monitoring, "client", lambda: None)  # never send to Langfuse from tests
     from app.server import app
 
     return TestClient(app)
@@ -52,3 +53,8 @@ def test_home_page_and_assets_are_served(client):
     assert "Your boring sentence" in client.get("/").text
     for asset in ("avatar.png", "halftone-tile.png", "yellow-plastic.png"):
         assert client.get(f"/home/{asset}").status_code == 200
+
+
+def test_feedback_endpoint_validates_the_kind(client):
+    assert client.post("/api/feedback", json={"traceId": "t", "kind": "liked"}).status_code == 422
+    assert client.post("/api/feedback", json={"traceId": "t", "kind": "copied"}).json() == {"recorded": False}
