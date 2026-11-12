@@ -145,9 +145,9 @@ You have to take action. You have to be consistent.
 uv run python -m scripts.evaluate_postprocessing   # gratuit : tableau + 3 exemples dans data/processed/postprocessing_examples.md
 ```
 
-## Interface ThinkedIn
+## Chat Chainlit
 
-L'app Chainlit s'appelle **ThinkedIn**, un clin d'œil à la « thought leadership ». Elle reprend la direction artistique de LinkedIn : fond gris clair, cartes blanches, bleu `#0a66c2`, police système, boutons « pilule ». Le mode sombre est géré aussi.
+L'app Chainlit s'appelait d'abord **ThinkedIn** ; elle a pris le nom **LinkedOut Loud** avec la page de démo (voir plus bas). Elle reprend la direction artistique de LinkedIn : fond gris clair, cartes blanches, bleu `#0a66c2`, police système, boutons « pilule ». Le mode sombre est géré aussi.
 
 - **Thème** : `public/theme.json` (palette clair et sombre) et `public/style.css` (zone de saisie, suggestions, bulle bleue pour le fait de l'utilisateur).
 - **Carte de post** : composant React `public/elements/PostCard.jsx`, alimenté par `app/presentation.py`. Elle contient :
@@ -164,7 +164,7 @@ L'app Chainlit s'appelle **ThinkedIn**, un clin d'œil à la « thought leadersh
   - les boutons de démarrage proposent des faits du jeu de test.
 
   C'est une façon de tester le modèle v2 avant de payer un endpoint, mais seulement sur ces 150 faits.
-- **Identité visuelle propre** : logo en ampoule et wordmark « ThinkedIn », sans reprendre le logo de LinkedIn, qui est une marque déposée. Une mention en bas de page précise qu'il s'agit d'une parodie, sans lien avec LinkedIn.
+- **Identité visuelle propre** : wordmark « Linked**Out** Loud » (le « Out » dans un cartouche bleu penché, « Loud » en italique), sans reprendre le logo de LinkedIn, qui est une marque déposée. Une mention en bas de page précise qu'il s'agit d'une parodie, sans lien avec LinkedIn.
 
 ```bash
 MOCK_MODE=1 uv run chainlit run app/main.py -w   # interface seule, gratuit

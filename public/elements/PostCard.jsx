@@ -1,4 +1,4 @@
-// Chainlit custom element: a generated post shown as a LinkedIn-style post preview (ThinkedIn).
+// Chainlit custom element: a generated post shown as a LinkedIn-style post preview (LinkedOut Loud).
 // Props come from app/presentation.py::card_props. Inline styles only: Tailwind classes that are
 // not used by Chainlit itself are not compiled.
 import { useState } from "react"
@@ -105,6 +105,7 @@ export default function PostCard() {
   const copy = async () => {
     try {
       await navigator.clipboard.writeText(props.post || "")
+      if (props.traceId) callAction({ name: "copied", payload: { traceId: props.traceId } })
       setCopied(true)
       setTimeout(() => setCopied(false), 1800)
     } catch (e) {
@@ -173,7 +174,7 @@ export default function PostCard() {
         <button style={styles.primaryButton} onClick={copy}>
           {copied ? <Check size={16} /> : <Copy size={16} />} {copied ? "Copied!" : "Copy post"}
         </button>
-        <button style={styles.outlineButton} onClick={() => callAction({ name: "regenerate", payload: { fact: props.fact } })}>
+        <button style={styles.outlineButton} onClick={() => callAction({ name: "regenerate", payload: { fact: props.fact, traceId: props.traceId } })}>
           <RefreshCw size={16} /> Another version
         </button>
       </div>
