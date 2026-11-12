@@ -1,6 +1,6 @@
 # 05 · Monitoring (session 5)
 
-> Statut : **code prêt et testé, à brancher sur un compte Langfuse**. Chaque génération de l'app (page et chat) est tracée dans Langfuse avec son fait, son post, sa latence, son interface, son mode et un score. Les retours implicites (post copié, post « remixé ») et les entrées refusées sont aussi suivis. Sans clés Langfuse, le monitoring est coupé et l'app fonctionne comme avant.
+> Statut : **branché sur Langfuse Cloud et vérifié en mode démo** (12 novembre) : 2 générations, 1 phrase refusée et leurs scores (`hype`, `copied`, `remixed`) sont bien arrivés dans l'environnement `mock`. Reste la démo sur l'endpoint. Chaque génération de l'app (page et chat) est tracée dans Langfuse avec son fait, son post, sa latence, son interface, son mode et un score. Les retours implicites (post copié, post « remixé ») et les entrées refusées sont aussi suivis. Sans clés Langfuse, le monitoring est coupé et l'app fonctionne comme avant.
 
 ## Objectif
 
